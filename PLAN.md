@@ -21,7 +21,7 @@ Build a standalone, local-first **Stock & Crypto Technical Analysis Bot and Socr
 ## 2. Architecture & Isolation
 
 ```text
-C:\Users\PC1\Desktop\claude\383\trading-bot\
+tape-and-chalk/
 ├── package.json              # Standalone deps, scripts (dev, build, start, test, oracle, bot)
 ├── tsconfig.json             # Strict TS, isolated root
 ├── next.config.ts            # turbopack.root = __dirname

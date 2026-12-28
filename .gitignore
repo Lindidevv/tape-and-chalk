@@ -1,6 +1,9 @@
 node_modules/
 .next/
 .shots/
+.vercel/
+.env*.local
+coverage/
 *.log
 *.tsbuildinfo
 .DS_Store

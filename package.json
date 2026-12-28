@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3038",
     "build": "next build",
-    "start": "next start -p 4410",
+    "start": "next start",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "oracle": "python oracle/generate_golden.py",
     "bot": "node --import tsx cli/bot.ts",
