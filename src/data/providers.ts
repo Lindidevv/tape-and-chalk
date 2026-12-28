@@ -7,10 +7,24 @@ interface CacheEntry {
   source: DataSourceInfo;
   warnings: string[];
   expiresAt: number;
+  staleUntil: number;
 }
 
 const MEMORY_CACHE = new Map<string, CacheEntry>();
-const TTL_MS = 120_000; // 2-minute cache
+const IN_FLIGHT = new Map<string, Promise<LoadMarketResult>>();
+const MAX_CACHE_ENTRIES = 64;
+const TTL_MS = 120_000;
+const STALE_WINDOW_MS = 900_000; // 15 min max stale serve window
+
+function setBoundedCache(key: string, entry: CacheEntry) {
+  if (MEMORY_CACHE.has(key)) MEMORY_CACHE.delete(key);
+  MEMORY_CACHE.set(key, entry);
+  while (MEMORY_CACHE.size > MAX_CACHE_ENTRIES) {
+    const oldest = MEMORY_CACHE.keys().next().value;
+    if (oldest !== undefined) MEMORY_CACHE.delete(oldest);
+    else break;
+  }
+}
 
 function toBinanceSymbol(symbol: string): string {
   const s = symbol.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -66,6 +80,9 @@ async function fetchBinanceBars(symbol: string, interval: Interval): Promise<Raw
 }
 
 async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBar[]> {
+  if (interval === "4h") {
+    throw new Error("4h interval is supported for 24/7 crypto pairs; use 1d or 1w for equities.");
+  }
   const yInterval = interval === "1w" ? "1wk" : "1d";
   const range = interval === "1w" ? "5y" : "1y";
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${yInterval}`;
@@ -80,6 +97,13 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
   const quote = result.indicators?.quote?.[0];
   if (!quote) throw new Error("Yahoo chart missing quote series");
 
+  // DATA-05 fix: Use Yahoo's exchange regular session end timestamp to decide if the latest equity bar has closed!
+  const regPeriod = result.meta?.currentTradingPeriod?.regular;
+  const regStartMs = typeof regPeriod?.start === "number" ? regPeriod.start * 1000 : null;
+  const regEndMs = typeof regPeriod?.end === "number" ? regPeriod.end * 1000 : null;
+  const nowMs = Date.now();
+  const barStepMs = interval === "1w" ? 7 * 86_400_000 : 86_400_000;
+
   const raw: RawBar[] = [];
   for (let i = 0; i < timestamps.length; i++) {
     const o = quote.open?.[i];
@@ -88,13 +112,27 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
     const c = quote.close?.[i];
     const v = quote.volume?.[i] ?? 0;
     if (o == null || h == null || l == null || c == null) continue;
+    const tsMs = timestamps[i] * 1000;
+    const isLast = i === timestamps.length - 1;
+
+    let isComplete: boolean | undefined = true;
+    if (isLast) {
+      if (interval === "1d" && regStartMs !== null && regEndMs !== null && tsMs >= regStartMs - 3_600_000) {
+        // Bar belongs to the current/latest exchange session: closed once nowMs >= regEndMs
+        isComplete = nowMs >= regEndMs;
+      } else {
+        isComplete = tsMs + barStepMs <= nowMs;
+      }
+    }
+
     raw.push({
-      timestamp: timestamps[i] * 1000,
+      timestamp: tsMs,
       open: Number(o),
       high: Number(h),
       low: Number(l),
       close: Number(c),
       volume: Number(v),
+      isComplete,
     });
   }
   return raw;
@@ -102,6 +140,7 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
 
 export interface LoadMarketResult {
   instrument: Instrument;
+  interval: Interval;
   bars: Bar[];
   source: DataSourceInfo;
   warnings: string[];
@@ -113,14 +152,23 @@ export async function loadMarketBars(params: {
   forceFixture?: boolean;
 }): Promise<LoadMarketResult> {
   const instrument = resolveInstrument(params.symbol);
-  const interval: Interval = params.interval ?? "1d";
+  // DATA-02 fix: Equities only support 1d and 1w cleanly; clamp 4h to 1d with explicit warning
+  const requestedInterval: Interval = params.interval ?? "1d";
+  const interval: Interval =
+    instrument.assetClass !== "crypto" && requestedInterval === "4h" ? "1d" : requestedInterval;
+  const intervalWarning =
+    requestedInterval !== interval
+      ? [`Interval 4h is unsupported for equity ${instrument.symbol}; evaluated on 1d closed sessions instead.`]
+      : [];
+
   const cacheKey = `${instrument.symbol}:${interval}`;
   const nowMs = Date.now();
 
   if (params.forceFixture) {
-    const fixtureBars = generateDeterministicFixtureBars(instrument.symbol, 180);
+    const fixtureBars = generateDeterministicFixtureBars(instrument.symbol, 180, interval);
     return {
       instrument,
+      interval,
       bars: fixtureBars,
       source: {
         provider: "Deterministic Multi-Regime Fixture",
@@ -128,7 +176,7 @@ export async function loadMarketBars(params: {
         fetchedAt: new Date(nowMs).toISOString(),
         stale: false,
       },
-      warnings: [],
+      warnings: intervalWarning,
     };
   }
 
@@ -136,65 +184,92 @@ export async function loadMarketBars(params: {
   if (cached && cached.expiresAt > nowMs) {
     return {
       instrument,
-      bars: cached.bars,
+      interval,
+      bars: cached.bars.map((b) => ({ ...b })),
       source: { ...cached.source, mode: "cached" },
-      warnings: cached.warnings,
+      warnings: [...intervalWarning, ...cached.warnings],
     };
   }
 
-  try {
-    const raw =
-      instrument.assetClass === "crypto"
-        ? await fetchBinanceBars(instrument.symbol, interval)
-        : await fetchYahooBars(instrument.symbol, interval);
-    const normalized = normalizeBars(raw, { nowMs, interval, dropIncomplete: true });
-    if (normalized.bars.length < 25) {
-      throw new Error(`Insufficient closed bars (${normalized.bars.length})`);
-    }
-    const providerName =
-      instrument.assetClass === "crypto" ? "Binance Public Vision API" : "Yahoo Finance Chart API";
-    const source: DataSourceInfo = {
-      provider: providerName,
-      mode: "live",
-      fetchedAt: new Date(nowMs).toISOString(),
-      stale: false,
-    };
-    MEMORY_CACHE.set(cacheKey, {
-      bars: normalized.bars,
-      source,
-      warnings: normalized.warnings,
-      expiresAt: nowMs + TTL_MS,
-    });
-    return { instrument, bars: normalized.bars, source, warnings: normalized.warnings };
-  } catch (err) {
-    if (cached) {
+  // DATA-06 fix: Deduplicate concurrent upstream fetches for identical cacheKey
+  const existingFlight = IN_FLIGHT.get(cacheKey);
+  if (existingFlight) return existingFlight;
+
+  const flight = (async (): Promise<LoadMarketResult> => {
+    try {
+      const raw =
+        instrument.assetClass === "crypto"
+          ? await fetchBinanceBars(instrument.symbol, interval)
+          : await fetchYahooBars(instrument.symbol, interval);
+      const normalized = normalizeBars(raw, { nowMs, interval, dropIncomplete: true });
+      if (normalized.bars.length < 25) {
+        throw new Error(`Insufficient closed bars (${normalized.bars.length})`);
+      }
+      const providerName =
+        instrument.assetClass === "crypto" ? "Binance Public Vision API" : "Yahoo Finance Chart API";
+      const source: DataSourceInfo = {
+        provider: providerName,
+        mode: "live",
+        fetchedAt: new Date(nowMs).toISOString(),
+        stale: false,
+      };
+      const allWarnings = [...intervalWarning, ...normalized.warnings];
+      setBoundedCache(cacheKey, {
+        bars: normalized.bars,
+        source,
+        warnings: allWarnings,
+        expiresAt: nowMs + TTL_MS,
+        staleUntil: nowMs + STALE_WINDOW_MS,
+      });
       return {
         instrument,
-        bars: cached.bars,
-        source: {
-          ...cached.source,
-          mode: "cached",
-          stale: true,
-          note: `Upstream fallback: ${err instanceof Error ? err.message : String(err)}`,
-        },
-        warnings: [...cached.warnings, "Serving stale cache after upstream request error."],
+        interval,
+        bars: normalized.bars.map((b) => ({ ...b })),
+        source,
+        warnings: allWarnings,
       };
-    }
+    } catch (err) {
+      if (cached && cached.staleUntil > nowMs) {
+        return {
+          instrument,
+          interval,
+          bars: cached.bars.map((b) => ({ ...b })),
+          source: {
+            ...cached.source,
+            mode: "cached",
+            stale: true,
+            note: `Upstream fallback: ${err instanceof Error ? err.message : String(err)}`,
+          },
+          warnings: [
+            ...intervalWarning,
+            ...cached.warnings,
+            "Serving stale cache after upstream request error.",
+          ],
+        };
+      }
 
-    const fixtureBars = generateDeterministicFixtureBars(instrument.symbol, 180);
-    return {
-      instrument,
-      bars: fixtureBars,
-      source: {
-        provider: "Deterministic Fixture (Live Unavailable)",
-        mode: "fixture",
-        fetchedAt: new Date(nowMs).toISOString(),
-        stale: true,
-        note: err instanceof Error ? err.message : String(err),
-      },
-      warnings: [
-        `Live fetch failed (${err instanceof Error ? err.message : String(err)}). Explicitly switched to deterministic offline fixture data.`,
-      ],
-    };
-  }
+      const fixtureBars = generateDeterministicFixtureBars(instrument.symbol, 180, interval);
+      return {
+        instrument,
+        interval,
+        bars: fixtureBars,
+        source: {
+          provider: "Deterministic Fixture (Live Unavailable)",
+          mode: "fixture",
+          fetchedAt: new Date(nowMs).toISOString(),
+          stale: true,
+          note: err instanceof Error ? err.message : String(err),
+        },
+        warnings: [
+          ...intervalWarning,
+          `Live fetch failed (${err instanceof Error ? err.message : String(err)}). Explicitly switched to deterministic offline fixture data.`,
+        ],
+      };
+    } finally {
+      IN_FLIGHT.delete(cacheKey);
+    }
+  })();
+
+  IN_FLIGHT.set(cacheKey, flight);
+  return flight;
 }

@@ -13,8 +13,8 @@ export type StrategyId =
 export interface BacktestOptions {
   strategyId: StrategyId;
   customSignals?: number[]; // 1 = long, 0 = flat
-  feeBps: number; // per one-way transaction
-  slippageBps: number; // per one-way transaction
+  feeBps: number; // per one-way transaction leg
+  slippageBps: number; // per one-way transaction leg
   annualizationFactor: number;
   foldsCount?: number;
 }
@@ -83,17 +83,17 @@ export const STRATEGY_CATALOG: Record<
   "bollinger-squeeze": {
     name: "Bollinger Compression Expansion",
     description:
-      "Long when close breaks above upper Bollinger(20, 2) after bandwidth was below its trailing 35th percentile within the last 5 bars; exit below middle band.",
+      "Long when close breaks above upper Bollinger(20, 2) after bandwidth was at or below its trailing 35th percentile within the last 5 bars; exit below middle band.",
   },
   "residual-reversion": {
     name: "Uptrend Residual Pullback",
     description:
-      "Long when 60-bar OLS slope > 0 (primary uptrend) while 20-bar residual drops below −2% and Wilder RSI(14) < 42; exit when RSI > 62 or residual turns positive.",
+      "Long when 60-bar OLS slope > 0 while 20-bar residual drops below -2% and Wilder RSI(14) < 42; exit when RSI > 62, residual > +1%, or 60-bar slope turns negative.",
   },
   "macd-trend-filter": {
     name: "MACD Momentum + SMA(50) Filter",
     description:
-      "Long when close > SMA(50) and MACD histogram > 0; flat when MACD histogram turns negative or close < SMA(50).",
+      "Long when close > SMA(50) and MACD(12,26,9) histogram > 0; flat when histogram turns negative or close < SMA(50).",
   },
 };
 
@@ -109,7 +109,6 @@ function generateStrategySignals(bars: Bar[], strategyId: Exclude<StrategyId, "c
     const c = bars[t].close;
     if (strategyId === "linearity-breakout") {
       if (t >= 20) {
-        // Prior 20 completed bars strictly EXCLUDING current bar t
         let priorHigh = -Infinity;
         for (let j = t - 20; j < t; j++) {
           if (bars[j].high > priorHigh) priorHigh = bars[j].high;
@@ -199,15 +198,14 @@ function pearson(xs: number[], ys: number[]): number | null {
 
 /**
  * Seam 4: Leak-free walk-forward backtester.
- * Execution contract:
- * - Signal decided at close[t]
- * - Position changes execute at open[t+1]
- * - Bar-to-bar return while holding position pos[t] is open[t+2]/open[t+1] - 1 (exact next-open fill!)
- * - Both compounded (`product`) and Qlib arithmetic (`sum`) accumulation are returned
+ * - Signal decided at close[t] -> executed at open[t+1]
+ * - Fold returns anchor to the prior fold's ending equity so folds compound identically to totalReturnCompound
+ * - Terminal mark-to-close return is reflected in dailyNetReturns so Sharpe and total return share one series
  */
 export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResult {
   const n = bars.length;
-  const costRate = (options.feeBps + options.slippageBps) / 10_000;
+  const perLegBps = options.feeBps + options.slippageBps;
+  const costRate = perLegBps / 10_000;
   const signals =
     options.strategyId === "custom"
       ? (options.customSignals ?? new Array(n).fill(0)).slice(0, n)
@@ -225,7 +223,7 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
 
   let eqComp = 1;
   let eqArith = 1;
-  let activePos = 0; // position active from open[t] -> open[t+1]
+  let activePos = 0;
   let exposedBars = 0;
   let turnoverTotal = 0;
 
@@ -241,17 +239,14 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
       continue;
     }
 
-    // Desired position decided at close[t-1] takes effect at open[t]
     const targetPos = signals[t - 1] ?? 0;
 
-    // 1. Realize PnL from open[t-1] -> open[t] on the position that was held during that interval
     let intervalReturn = 0;
     if (activePos === 1) {
       intervalReturn = bars[t].open / bars[t - 1].open - 1;
       exposedBars++;
     }
 
-    // 2. Apply transition cost at open[t] if position changes
     const deltaPos = Math.abs(targetPos - activePos);
     const txCost = deltaPos * costRate;
     turnoverTotal += deltaPos;
@@ -264,7 +259,8 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
       };
     } else if (activePos === 1 && targetPos === 0 && openTrade) {
       const grossRet = bars[t].open / openTrade.entryPrice - 1;
-      const netRet = (bars[t].open * (1 - costRate)) / (openTrade.entryPrice / openTrade.entryCostFactor) - 1;
+      const netRet =
+        (bars[t].open * (1 - costRate)) / (openTrade.entryPrice / openTrade.entryCostFactor) - 1;
       trades.push({
         entryBarIndex: openTrade.entryBar,
         exitBarIndex: t,
@@ -279,25 +275,23 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
       openTrade = null;
     }
 
-    // Net return for bar t
-    const netBarReturn = (1 + intervalReturn) * (1 - txCost) - 1;
+    let netBarReturn = (1 + intervalReturn) * (1 - txCost) - 1;
+    let arithBarReturn = intervalReturn - txCost;
+
+    // On final bar, include mark-to-close if holding so Sharpe & equity curves share the exact same return series
+    if (t === n - 1 && targetPos === 1) {
+      const closeRet = bars[t].close / bars[t].open - 1;
+      netBarReturn = (1 + netBarReturn) * (1 + closeRet) - 1;
+      arithBarReturn += closeRet;
+    }
+
     dailyNetReturns.push(netBarReturn);
     eqComp *= 1 + netBarReturn;
-    eqArith += intervalReturn - txCost;
+    eqArith += arithBarReturn;
 
     equityCurveCompound[t] = eqComp;
     equityCurveArithmetic[t] = eqArith;
     activePos = targetPos;
-  }
-
-  // If still open at final bar, mark-to-close for reporting without mutating prior bars
-  if (activePos === 1 && openTrade && n > 1) {
-    const lastIdx = n - 1;
-    const closeRet = bars[lastIdx].close / bars[lastIdx].open - 1;
-    eqComp *= 1 + closeRet;
-    eqArith += closeRet;
-    equityCurveCompound[lastIdx] = eqComp;
-    equityCurveArithmetic[lastIdx] = eqArith;
   }
 
   const dd = computeDrawdownSeries(equityCurveCompound);
@@ -308,7 +302,7 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
   const wins = trades.filter((tr) => tr.netReturn > 0).length;
   const winRate = trades.length > 0 ? wins / trades.length : null;
 
-  // Walk-forward fold breakdown (non-overlapping contiguous out-of-sample windows)
+  // BT-01 fix: each fold anchors to prior fold's ending equity so product(1 + fold_i) === equityCurveCompound[n-1]!
   const foldsCount = Math.max(2, Math.min(options.foldsCount ?? 3, Math.floor(n / 15)));
   const folds: WalkForwardFold[] = [];
   if (n >= 30) {
@@ -316,10 +310,12 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
     for (let f = 0; f < foldsCount; f++) {
       const s = f * foldSize;
       const e = f === foldsCount - 1 ? n - 1 : (f + 1) * foldSize - 1;
-      const sliceEq = equityCurveCompound.slice(s, e + 1);
+      const anchorEq = s === 0 ? 1 : equityCurveCompound[s - 1];
+      const anchorBh = s === 0 ? 1 : buyAndHoldCurve[s - 1];
+      const sliceEq = [anchorEq, ...equityCurveCompound.slice(s, e + 1)];
       const foldDd = computeDrawdownSeries(sliceEq).maxDrawdown;
-      const stratRet = sliceEq[sliceEq.length - 1] / sliceEq[0] - 1;
-      const bhRet = buyAndHoldCurve[e] / buyAndHoldCurve[s] - 1;
+      const stratRet = equityCurveCompound[e] / anchorEq - 1;
+      const bhRet = buyAndHoldCurve[e] / anchorBh - 1;
       const foldTrades = trades.filter((tr) => tr.entryBarIndex >= s && tr.entryBarIndex <= e).length;
       const foldExp = signals.slice(s, e + 1).filter((v) => v === 1).length / (e - s + 1);
       folds.push({
@@ -337,7 +333,6 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
     }
   }
 
-  // Time-Series IC & Rank IC (explicitly single-asset 5-bar forward return correlation with causal trend score)
   const q = computeQlibFactors(bars);
   const horizon = 5;
   const factorVals: number[] = [];
@@ -353,13 +348,13 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
   const timeSeriesIc = pearson(factorVals, fwdVals);
   const timeSeriesRankIc =
     factorVals.length >= 5 ? pearson(rankArray(factorVals), rankArray(fwdVals)) : null;
-  // Effective independent observations accounting for 5-bar overlap
   const effectiveSampleSize = Math.floor(factorVals.length / horizon);
 
+  const costText = `${perLegBps} bps/leg (${perLegBps * 2} bps round-trip)`;
   const evidenceNote =
     effectiveSampleSize < 20
-      ? `Insufficient independent evidence (N_eff = ${effectiveSampleSize} non-overlapping 5-bar blocks; ${trades.length} closed trades). Treat as exploratory diagnostic, not proof of tradable edge.`
-      : `Evaluated across ${effectiveSampleSize} non-overlapping 5-bar blocks (${trades.length} closed trades) with ${options.feeBps + options.slippageBps} bps round-trip-scaled execution friction.`;
+      ? `Insufficient independent evidence (N_eff = ${effectiveSampleSize} non-overlapping 5-bar blocks; ${trades.length} closed trades; ${costText}). Treat as exploratory diagnostic, not proof of tradable edge.`
+      : `Evaluated across ${effectiveSampleSize} non-overlapping 5-bar blocks (${trades.length} closed trades) at ${costText}.`;
 
   return {
     strategyId: options.strategyId,

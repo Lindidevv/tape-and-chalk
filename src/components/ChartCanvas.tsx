@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatPrice as fmtPrice } from "@/quant/format";
 import type { AnalysisSnapshot, EvidenceClaim } from "@/quant/types";
 
 export interface ChartCanvasProps {
@@ -18,13 +19,6 @@ export interface ChartCanvasProps {
   showBollinger?: boolean;
   showRegression?: boolean;
   subPane?: "rsi" | "macd" | "volume" | "drawdown";
-}
-
-function fmtPrice(v: number): string {
-  if (v >= 1000) return v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
-  if (v >= 1) return v.toFixed(2);
-  if (v >= 0.01) return v.toFixed(4);
-  return v.toFixed(6);
 }
 
 function fmtDate(ts: number): string {
@@ -178,14 +172,15 @@ export function ChartCanvas({
         ctx.lineWidth = 1;
         ctx.strokeRect(x1 + 0.5, padT + 0.5, Math.max(4, x2 - x1) - 1, mainH - padT - 1);
 
-        // Top bracket caption
+        // Top bracket caption (clamped cleanly inside right plot boundary)
         ctx.fillStyle = "#e59a3c";
         ctx.font = "600 10px 'JetBrains Mono', monospace";
-        ctx.fillText(
-          activeClaim ? `EVIDENCE · ${activeClaim.metricLabel.toUpperCase()}` : "SOCRATIC FOCUS WINDOW",
-          x1 + 6,
-          padT + 12,
-        );
+        const label = activeClaim
+          ? `EVIDENCE · ${activeClaim.metricLabel.toUpperCase()}`
+          : "SOCRATIC FOCUS";
+        const labelW = ctx.measureText(label).width;
+        const labelX = Math.max(padL + 6, Math.min(x1 + 6, W - padR - labelW - 6));
+        ctx.fillText(label, labelX, padT + 12);
       }
     }
 

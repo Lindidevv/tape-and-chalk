@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SocraticStudio } from "@/components/SocraticStudio";
-import { SAMPLE_ALTMAN_FILINGS } from "@/data/fixtures";
+import { ILLUSTRATIVE_ALTMAN_SANDBOX } from "@/data/fixtures";
 import { loadMarketBars } from "@/data/providers";
 import { analyzeMarket } from "@/quant/engine";
 
@@ -37,8 +37,9 @@ export default async function LearnPage({
     interval: "1d",
     bars: market.bars,
     benchmarkBars: bench.bars,
+    benchmarkSource: bench.source,
     source: market.source,
-    altmanInputs: SAMPLE_ALTMAN_FILINGS[market.instrument.symbol] ?? null,
+    altmanInputs: ILLUSTRATIVE_ALTMAN_SANDBOX[market.instrument.symbol] ?? null,
     warnings: market.warnings,
   });
 

@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s · Tape & Chalk",
   },
   description:
-    "Institutional-grade stock and crypto technical analysis workbench synthesizing Microsoft Qlib Alpha158, Goldman Sachs GS-Quant, JPMorgan scenario cones, and Jane Street Socratic tutoring.",
+    "Stock and crypto quantitative technical analysis workbench uniting Qlib Alpha158, GS-Quant risk, JPMorgan cones, and Jane Street Socratic tutoring.",
   alternates: {
     canonical: "/",
   },

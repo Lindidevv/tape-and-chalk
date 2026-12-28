@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TopNav } from "@/components/TopNav";
 import { STRATEGY_CATALOG, type BacktestResult, type StrategyId } from "@/quant/backtest";
+import { formatPrice } from "@/quant/format";
 import type { Bar, DataSourceInfo, Instrument } from "@/quant/types";
 
 interface ResearchLabProps {
@@ -34,28 +35,47 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
   const [slippageBps, setSlippageBps] = useState(5);
   const [accMode, setAccMode] = useState<"product" | "sum">("product");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [chartW, setChartW] = useState(800);
 
   const runFetch = useCallback(
-    async (sym: string, strat: Exclude<StrategyId, "custom">, fee: number, slip: number) => {
-      setLoading(true);
-      try {
-        const qs = new URLSearchParams({
-          symbol: sym,
-          strategy: strat,
-          feeBps: String(fee),
-          slippageBps: String(slip),
-        });
-        const res = await fetch(`/api/backtest?${qs.toString()}`);
-        if (!res.ok) return;
-        const json = await res.json();
-        setData(json);
-        setSymbol(json.instrument.symbol);
-      } finally {
-        setLoading(false);
+    (sym: string, strat: Exclude<StrategyId, "custom">, fee: number, slip: number, debounceMs = 0) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      const execute = async () => {
+        abortRef.current?.abort();
+        const ctrl = new AbortController();
+        abortRef.current = ctrl;
+        setLoading(true);
+        setErrorMsg(null);
+        try {
+          const qs = new URLSearchParams({
+            symbol: sym,
+            strategy: strat,
+            feeBps: String(fee),
+            slippageBps: String(slip),
+          });
+          const res = await fetch(`/api/backtest?${qs.toString()}`, { signal: ctrl.signal });
+          if (!res.ok) throw new Error(`Backtest request failed (HTTP ${res.status})`);
+          const json = await res.json();
+          if (ctrl.signal.aborted) return;
+          setData(json);
+          setSymbol(json.instrument.symbol);
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+          setErrorMsg(err instanceof Error ? err.message : "Failed to update backtest.");
+        } finally {
+          if (!ctrl.signal.aborted) setLoading(false);
+        }
+      };
+      if (debounceMs > 0) {
+        debounceRef.current = setTimeout(execute, debounceMs);
+      } else {
+        execute();
       }
     },
     [],
@@ -253,7 +273,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setFeeBps(v);
-                    runFetch(symbol, strategyId, v, slippageBps);
+                    runFetch(symbol, strategyId, v, slippageBps, 180);
                   }}
                   className="mt-2 block w-full accent-[var(--accent)]"
                 />
@@ -269,7 +289,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setSlippageBps(v);
-                    runFetch(symbol, strategyId, feeBps, v);
+                    runFetch(symbol, strategyId, feeBps, v, 180);
                   }}
                   className="mt-2 block w-full accent-[var(--accent)]"
                 />
@@ -303,6 +323,11 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
         </section>
 
         {/* Evidence Note & Sample Size Disclosure */}
+        {errorMsg && (
+          <div role="alert" className="mb-4 rounded-[3px] border border-[var(--negative)] bg-[var(--negative-soft)] px-4 py-2.5 text-xs text-[var(--ink)]">
+            {errorMsg}
+          </div>
+        )}
         <div className="mb-5 flex items-start gap-2.5 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted)]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           <div>
@@ -424,7 +449,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
                         </span>
                       </div>
                       <div className="mt-1 text-[11px] text-[var(--muted)]">
-                        Fill ${tr.entryPrice.toFixed(2)} → ${tr.exitPrice.toFixed(2)} ({tr.barsHeld} bars)
+                        Fill ${formatPrice(tr.entryPrice)} → ${formatPrice(tr.exitPrice)} ({tr.barsHeld} bars)
                       </div>
                     </div>
                   ))}

@@ -53,12 +53,14 @@ export function createInitialTutorState(targetMastery: 4 | 5 = 4): TutorState {
   }
 
   return {
-    version: "1.0",
+    version: "1.1",
     phase: "idle",
     turn: 0,
     targetMastery,
     difficultyBias: 0,
     focusSkillId: "trend-regime",
+    pendingRecallSkillId: null,
+    interveningTurnsUntilRecall: 0,
     diagnosticRemaining: [...DIAGNOSTIC_ORDER],
     diagnosticCorrectBySkill: {},
     skills,
@@ -72,7 +74,7 @@ export function createInitialTutorState(targetMastery: 4 | 5 = 4): TutorState {
         id: "msg-0-0",
         role: "tutor",
         kind: "feedback",
-        text: "Welcome to the Socratic Chalk Bench (Jane Street pedagogy). I will test your reasoning on the live chart one question at a time — start with a 4-question diagnostic placement so I can map your levels (0–5), or jump straight into a subskill.",
+        text: "Welcome to the Socratic Chalk Bench (Jane Street pedagogy). I will test your reasoning on the live chart one question at a time. Start with a 4-question diagnostic placement to map your levels (0 to 5, automatic grading capped at 4/5), or pick any subskill directly.",
         timestamp: 0,
       },
     ],
@@ -108,53 +110,134 @@ export function renderAsciiSkillMap(state: TutorState): string {
   return lines.join("\n");
 }
 
-function chooseNextSkill(state: TutorState, preferred?: SkillId): { skillId: SkillId; isSpacedReview: boolean } {
-  // Spaced review interleaving: every 4th teaching question, re-test an earlier skill with level >= 1
-  if (state.questionCounter > 0 && state.questionCounter % 4 === 0) {
+function chooseInterveningSkill(state: TutorState, excludeId: SkillId): SkillId {
+  const others = SKILL_DEFINITIONS.map((d) => state.skills[d.id])
+    .filter((s) => s.id !== excludeId)
+    .sort((a, b) => a.lastTestedTurn - b.lastTestedTurn);
+  return others[0]?.id ?? excludeId;
+}
+
+/**
+ * TUTOR-01 fix: Schedules genuine delayed unprompted-recall checks for ANY skill
+ * (including level 0 and focusSkillId!) after an intervening question on a different skill,
+ * so promotion never depends on a test-only caller flag.
+ */
+function chooseNextQuestionPlan(
+  state: TutorState,
+  preferred?: SkillId,
+): { skillId: SkillId; isSpacedReview: boolean; isUnpromptedRecall: boolean; nextPending: SkillId | null; nextDelay: number } {
+  // 1. If a delayed unprompted recall is now due (intervening question already completed!), deliver it!
+  if (state.pendingRecallSkillId && state.interveningTurnsUntilRecall <= 0) {
+    const recallSkill = state.pendingRecallSkillId;
+    return {
+      skillId: recallSkill,
+      isSpacedReview: state.skills[recallSkill].level >= 1,
+      isUnpromptedRecall: true,
+      nextPending: null,
+      nextDelay: 0,
+    };
+  }
+
+  // 2. If a delayed recall is queued and needs 1 intervening skill first, pick another skill!
+  if (state.pendingRecallSkillId && state.interveningTurnsUntilRecall > 0) {
+    const intervening = chooseInterveningSkill(state, state.pendingRecallSkillId);
+    return {
+      skillId: intervening,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+      nextPending: state.pendingRecallSkillId,
+      nextDelay: state.interveningTurnsUntilRecall - 1,
+    };
+  }
+
+  // 3. Periodic spaced review of earlier learned skills
+  if (state.questionCounter > 0 && state.questionCounter % 5 === 0) {
     const reviewCandidates = SKILL_DEFINITIONS.map((d) => state.skills[d.id])
       .filter((s) => s.id !== state.focusSkillId && s.level >= 1)
       .sort((a, b) => a.lastTestedTurn - b.lastTestedTurn);
     if (reviewCandidates.length > 0) {
-      return { skillId: reviewCandidates[0].id, isSpacedReview: true };
+      return {
+        skillId: reviewCandidates[0].id,
+        isSpacedReview: true,
+        isUnpromptedRecall: true,
+        nextPending: null,
+        nextDelay: 0,
+      };
     }
   }
-  if (preferred) return { skillId: preferred, isSpacedReview: false };
 
-  // Focus lowest unmastered skill
+  if (preferred) {
+    return {
+      skillId: preferred,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+      nextPending: null,
+      nextDelay: 0,
+    };
+  }
+
   const current = state.skills[state.focusSkillId];
   if (current.level < state.targetMastery) {
-    return { skillId: current.id, isSpacedReview: false };
+    return {
+      skillId: current.id,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+      nextPending: null,
+      nextDelay: 0,
+    };
   }
+
   const next = SKILL_DEFINITIONS.map((d) => state.skills[d.id])
     .filter((s) => s.level < state.targetMastery)
     .sort((a, b) => a.level - b.level)[0];
-  return { skillId: next ? next.id : state.focusSkillId, isSpacedReview: false };
+  return {
+    skillId: next ? next.id : state.focusSkillId,
+    isSpacedReview: false,
+    isUnpromptedRecall: false,
+    nextPending: null,
+    nextDelay: 0,
+  };
 }
 
 function spawnQuestion(
   state: TutorState,
   snapshot: AnalysisSnapshot,
   skillId: SkillId,
-  isDiagnostic: boolean,
-  isSpacedReview: boolean,
+  opts: {
+    isDiagnostic: boolean;
+    isSpacedReview: boolean;
+    isUnpromptedRecall: boolean;
+    avoidVariantKey?: number;
+  },
 ): TutorState {
   const prog = state.skills[skillId];
-  const diff = clampDifficulty((isDiagnostic ? 2 : prog.level + 1) + state.difficultyBias);
+  const diff = clampDifficulty((opts.isDiagnostic ? 2 : prog.level + 1) + state.difficultyBias);
   const nextCounter = state.questionCounter + 1;
+  // TUTOR-04 fix: guarantee a different variant on immediate re-test!
+  let variantKey = nextCounter % 2;
+  if (opts.avoidVariantKey !== undefined && variantKey === opts.avoidVariantKey % 2) {
+    variantKey = (opts.avoidVariantKey + 1) % 2;
+  }
+
   const q = synthesizeQuestion({
     snapshot,
     skillId,
     difficulty: diff,
-    variantIndex: nextCounter,
-    isDiagnostic,
-    isSpacedReview,
+    variantKey,
+    isDiagnostic: opts.isDiagnostic,
+    isSpacedReview: opts.isSpacedReview,
+    isUnpromptedRecall: opts.isUnpromptedRecall,
   });
 
-  const prefix = isDiagnostic
+  state.skills[skillId].lastVariantKey = variantKey;
+
+  const prefix = opts.isDiagnostic
     ? `[Diagnostic ${DIAGNOSTIC_ORDER.length - state.diagnosticRemaining.length + 1}/${DIAGNOSTIC_ORDER.length}] `
-    : isSpacedReview
-      ? "[Spaced Review] "
-      : "";
+    : opts.isUnpromptedRecall
+      ? "[Unprompted Recall] "
+      : opts.isSpacedReview
+        ? "[Spaced Review] "
+        : "";
 
   return {
     ...state,
@@ -180,14 +263,43 @@ function isMastered(state: TutorState): boolean {
   return SKILL_DEFINITIONS.every((d) => state.skills[d.id].level >= state.targetMastery);
 }
 
+function advanceDiagnosticOrStartTeaching(state: TutorState, snapshot: AnalysisSnapshot): TutorState {
+  const nextRemaining = state.diagnosticRemaining.slice(1);
+  state.diagnosticRemaining = nextRemaining;
+
+  if (nextRemaining.length > 0) {
+    return spawnQuestion(state, snapshot, nextRemaining[0], {
+      isDiagnostic: true,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+    });
+  }
+
+  const rightCount = Object.values(state.diagnosticCorrectBySkill).filter(Boolean).length;
+  for (const def of SKILL_DEFINITIONS) {
+    if (!(def.id in state.diagnosticCorrectBySkill)) {
+      state.skills[def.id].level = rightCount >= 3 ? 1 : 0;
+    }
+  }
+  const weakest = SKILL_DEFINITIONS.map((d) => state.skills[d.id]).sort((a, b) => a.level - b.level)[0];
+  state.phase = "teaching";
+  state.focusSkillId = weakest.id;
+  state.messages.push({
+    id: makeMessageId(state.turn, state.messages.length),
+    role: "tutor",
+    kind: "map",
+    text: `Diagnostic complete (${rightCount}/4). Here is your initial skill map, starting with ${weakest.label}:\n\n${renderAsciiSkillMap(state)}`,
+    timestamp: Date.now(),
+  });
+  return spawnQuestion(state, snapshot, weakest.id, {
+    isDiagnostic: false,
+    isSpacedReview: false,
+    isUnpromptedRecall: false,
+  });
+}
+
 /**
  * Seam 6: Pure deterministic Jane Street Socratic Tutor reducer.
- * - Freezes question rubric to the snapshot at creation
- * - Runs 4-question diagnostic placement before teaching
- * - Enforces ONE question at a time
- * - Never lectures on first mistake (narrowing probe); reveals after 2 failed attempts + immediate re-test
- * - Promotes mastery ONLY after 2+ independent checks including >= 1 unprompted recall (capped at 4/5 auto; 5/5 with defense)
- * - Supports all commands: show progress, harder, easier, just tell me, save state, resume from
  */
 export function transitionTutor(
   prevState: TutorState,
@@ -204,7 +316,34 @@ export function transitionTutor(
   };
 
   if (event.type === "RESUME_STATE") {
-    return deserializeTutorState(event.serialized);
+    const restored = deserializeTutorState(event.serialized);
+    // TUTOR-06 fix: never leave a stale question attached to a different snapshot!
+    if (restored.activeQuestion && restored.activeQuestion.snapshotId !== snapshot.id) {
+      restored.messages.push({
+        id: makeMessageId(restored.turn + 1, restored.messages.length),
+        role: "tutor",
+        kind: "feedback",
+        text: `Chart snapshot changed (${restored.activeQuestion.symbol} to ${snapshot.instrument.symbol}). Preserved your skill levels and generated a fresh question bound to the current frozen snapshot.`,
+        timestamp: Date.now(),
+      });
+      return spawnQuestion(restored, snapshot, restored.focusSkillId, {
+        isDiagnostic: restored.phase === "diagnostic",
+        isSpacedReview: false,
+        isUnpromptedRecall: false,
+      });
+    }
+    return restored;
+  }
+
+  if (event.type === "SYNC_SNAPSHOT") {
+    if (state.activeQuestion && state.activeQuestion.snapshotId !== snapshot.id) {
+      return spawnQuestion(state, snapshot, state.activeQuestion.skillId, {
+        isDiagnostic: state.phase === "diagnostic",
+        isSpacedReview: state.activeQuestion.isSpacedReview,
+        isUnpromptedRecall: state.activeQuestion.isUnpromptedRecall,
+      });
+    }
+    return state;
   }
 
   if (event.type === "START_DIAGNOSTIC") {
@@ -216,18 +355,24 @@ export function transitionTutor(
       diagnosticRemaining: remaining,
       diagnosticCorrectBySkill: {},
       focusSkillId: firstSkill,
+      pendingRecallSkillId: null,
+      interveningTurnsUntilRecall: 0,
       messages: [
         ...state.messages,
         {
           id: makeMessageId(state.turn, state.messages.length),
           role: "tutor",
           kind: "feedback",
-          text: "Starting diagnostic placement: I will ask 4 short probing questions on the live chart, one at a time, to place your starting levels. No lecturing until placement finishes.",
+          text: "Starting diagnostic placement: I will ask 4 probing questions on the live chart, one at a time, to place your starting levels. No lecturing until placement finishes.",
           timestamp: Date.now(),
         },
       ],
     };
-    return spawnQuestion(nextState, snapshot, firstSkill, true, false);
+    return spawnQuestion(nextState, snapshot, firstSkill, {
+      isDiagnostic: true,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+    });
   }
 
   if (event.type === "START_TEACHING") {
@@ -237,7 +382,11 @@ export function transitionTutor(
       phase: "teaching",
       focusSkillId: focus,
     };
-    return spawnQuestion(nextState, snapshot, focus, false, false);
+    return spawnQuestion(nextState, snapshot, focus, {
+      isDiagnostic: false,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+    });
   }
 
   if (event.type === "SELECT_FOCUS") {
@@ -245,8 +394,14 @@ export function transitionTutor(
       ...state,
       phase: "teaching",
       focusSkillId: event.skillId,
+      pendingRecallSkillId: null,
+      interveningTurnsUntilRecall: 0,
     };
-    return spawnQuestion(nextState, snapshot, event.skillId, false, false);
+    return spawnQuestion(nextState, snapshot, event.skillId, {
+      isDiagnostic: false,
+      isSpacedReview: false,
+      isUnpromptedRecall: false,
+    });
   }
 
   if (event.type === "COMMAND") {
@@ -276,7 +431,7 @@ export function transitionTutor(
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "feedback",
-        text: "Difficulty raised. Next probes will push edge cases and adversarial framing.",
+        text: "Difficulty raised. Subsequent probes include deeper analytical edge cases.",
         timestamp: Date.now(),
       });
       return state;
@@ -288,7 +443,7 @@ export function transitionTutor(
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "feedback",
-        text: "Difficulty lowered. We will tighten the intuition step by step.",
+        text: "Difficulty lowered. We will tighten core intuition step by step.",
         timestamp: Date.now(),
       });
       return state;
@@ -309,24 +464,38 @@ export function transitionTutor(
     if (cmd === "just tell me") {
       const q = state.activeQuestion;
       if (!q) return state;
-      // Override Socratic mode for this question ONLY; record as assisted (zero mastery gain!)
+      state.awaitingDevilsAdvocate = false;
       state.messages.push({
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "reveal",
-        text: `Direct answer (assisted — does not count toward level-up): ${q.explanation}`,
+        text: `Direct answer (assisted, zero mastery credit): ${q.explanation}`,
         timestamp: Date.now(),
       });
-      const next = chooseNextSkill(state, q.skillId);
-      return spawnQuestion(state, snapshot, next.skillId, false, next.isSpacedReview);
+      // TUTOR-05 fix: during diagnostic, record assisted lowest placement (0) and advance diagnostic!
+      if (state.phase === "diagnostic") {
+        state.diagnosticCorrectBySkill[q.skillId] = false;
+        state.skills[q.skillId].level = 0;
+        return advanceDiagnosticOrStartTeaching(state, snapshot);
+      }
+      const plan = chooseNextQuestionPlan(state, q.skillId);
+      state.pendingRecallSkillId = plan.nextPending;
+      state.interveningTurnsUntilRecall = plan.nextDelay;
+      return spawnQuestion(state, snapshot, plan.skillId, {
+        isDiagnostic: false,
+        isSpacedReview: plan.isSpacedReview,
+        isUnpromptedRecall: plan.isUnpromptedRecall,
+        avoidVariantKey: q.variantKey,
+      });
     }
 
     return state;
   }
 
   if (event.type === "SUBMIT_DEFENSE") {
+    // TUTOR-02 fix: reject SUBMIT_DEFENSE if no devil's advocate challenge is pending
+    if (!state.awaitingDevilsAdvocate || !state.activeQuestion) return state;
     const q = state.activeQuestion;
-    if (!q) return state;
     state.messages.push({
       id: makeMessageId(state.turn, state.messages.length),
       role: "learner",
@@ -334,40 +503,48 @@ export function transitionTutor(
       text: event.defense,
       timestamp: Date.now(),
     });
-    const skill = state.skills[q.skillId];
-    const substantial = event.defense.trim().length >= 20;
-    if (substantial && skill.level === 4 && state.targetMastery === 5) {
-      skill.level = 5;
-      state.messages.push({
-        id: makeMessageId(state.turn, state.messages.length),
-        role: "tutor",
-        kind: "feedback",
-        text: `Defense held under pressure. ${skill.label} promoted to 5/5 (can teach / handle edge cases).`,
-        timestamp: Date.now(),
-      });
-    } else {
-      state.messages.push({
-        id: makeMessageId(state.turn, state.messages.length),
-        role: "tutor",
-        kind: "feedback",
-        text: substantial
-          ? "Solid defense under pressure. Moving to the next probe."
-          : "That was brief — try to name the exact mechanism next time. Moving to the next probe.",
-        timestamp: Date.now(),
-      });
-    }
+    const defenseLower = event.defense.toLowerCase();
+    const matchedKeyword = q.requiredKeywords.some((kw) => defenseLower.includes(kw));
+    const substantial = event.defense.trim().length >= 25 && matchedKeyword;
+    state.messages.push({
+      id: makeMessageId(state.turn, state.messages.length),
+      role: "tutor",
+      kind: "feedback",
+      text: substantial
+        ? "Defense held under pressure with concrete mechanism. Moving to the next probe."
+        : "Your defense stayed high-level; name the exact formula or mechanism next time. Moving to the next probe.",
+      timestamp: Date.now(),
+    });
     state.awaitingDevilsAdvocate = false;
-    const next = chooseNextSkill(state);
-    return spawnQuestion(state, snapshot, next.skillId, false, next.isSpacedReview);
+    const plan = chooseNextQuestionPlan(state);
+    state.pendingRecallSkillId = plan.nextPending;
+    state.interveningTurnsUntilRecall = plan.nextDelay;
+    return spawnQuestion(state, snapshot, plan.skillId, {
+      isDiagnostic: false,
+      isSpacedReview: plan.isSpacedReview,
+      isUnpromptedRecall: plan.isUnpromptedRecall,
+      avoidVariantKey: plan.skillId === q.skillId ? q.variantKey : undefined,
+    });
   }
 
   if (event.type === "SUBMIT_ANSWER") {
+    // TUTOR-02 fix: reject SUBMIT_ANSWER while awaiting devil's advocate defense!
+    if (state.awaitingDevilsAdvocate) return state;
     const q = state.activeQuestion;
     if (!q) return state;
 
+    // TUTOR-06 fix: guard against snapshot mismatch
+    if (q.snapshotId !== snapshot.id) {
+      return spawnQuestion(state, snapshot, q.skillId, {
+        isDiagnostic: state.phase === "diagnostic",
+        isSpacedReview: q.isSpacedReview,
+        isUnpromptedRecall: q.isUnpromptedRecall,
+      });
+    }
+
     const picked = q.options.find((o) => o.id === event.optionId);
     const answerText = picked
-      ? `${picked.label}${event.reasoning ? ` — Reasoning: ${event.reasoning}` : ""}`
+      ? `${picked.label}${event.reasoning ? ` | Reasoning: ${event.reasoning}` : ""}`
       : event.reasoning ?? "(no selection)";
     state.messages.push({
       id: makeMessageId(state.turn, state.messages.length),
@@ -382,44 +559,14 @@ export function transitionTutor(
     skill.attempts += 1;
     skill.lastTestedTurn = state.turn;
 
-    // Diagnostic placement mode: record without teaching until all 4 done
     if (state.phase === "diagnostic") {
       state.diagnosticCorrectBySkill[q.skillId] = isCorrectOption;
-      // Place starting level conservatively (2 if right on diagnostic, 1 if wrong — never gift 4/5 from 1 question)
       skill.level = isCorrectOption ? 2 : 1;
-      const nextRemaining = state.diagnosticRemaining.slice(1);
-      state.diagnosticRemaining = nextRemaining;
-
-      if (nextRemaining.length > 0) {
-        return spawnQuestion(state, snapshot, nextRemaining[0], true, false);
-      }
-
-      // Diagnostic finished: seed untested skills at level 1 if avg >= 50%, else 0
-      const rightCount = Object.values(state.diagnosticCorrectBySkill).filter(Boolean).length;
-      for (const def of SKILL_DEFINITIONS) {
-        if (!(def.id in state.diagnosticCorrectBySkill)) {
-          state.skills[def.id].level = rightCount >= 3 ? 1 : 0;
-        }
-      }
-      const weakest = SKILL_DEFINITIONS.map((d) => state.skills[d.id]).sort(
-        (a, b) => a.level - b.level,
-      )[0];
-      state.phase = "teaching";
-      state.focusSkillId = weakest.id;
-      state.messages.push({
-        id: makeMessageId(state.turn, state.messages.length),
-        role: "tutor",
-        kind: "map",
-        text: `Diagnostic complete (${rightCount}/4). Here is your initial skill map — starting with ${weakest.label}:\n\n${renderAsciiSkillMap(state)}`,
-        timestamp: Date.now(),
-      });
-      return spawnQuestion(state, snapshot, weakest.id, false, false);
+      return advanceDiagnosticOrStartTeaching(state, snapshot);
     }
 
-    // Teaching mode — strict Jane Street evaluation rules
     if (!isCorrectOption) {
-      // Failed spaced review lowers level by 1 (minimum 0)
-      if (q.isSpacedReview && skill.level > 0) {
+      if ((q.isSpacedReview || q.isUnpromptedRecall) && skill.level > 0) {
         skill.level = (skill.level - 1) as MasteryLevel;
         skill.independentChecks = 0;
         skill.unpromptedRecalls = 0;
@@ -428,11 +575,10 @@ export function transitionTutor(
       const nextAttempts = state.attemptsOnCurrent + 1;
       state.attemptsOnCurrent = nextAttempts;
 
-      // First wrong attempt: DO NOT give the answer; ask a narrowing Socratic probe!
       if (nextAttempts < 2) {
         const probe =
           picked?.misconceptionProbe ??
-          "Not quite — look closely at the formula and ask what assumption in your answer contradicts the evidence on the chart. Try again.";
+          "Not quite: examine the formula and find which assumption in your answer contradicts the chart evidence. Try again.";
         state.messages.push({
           id: makeMessageId(state.turn, state.messages.length),
           role: "tutor",
@@ -443,20 +589,25 @@ export function transitionTutor(
         return state;
       }
 
-      // After 2 failed attempts: explain concisely and IMMEDIATELY re-test the same skill from a new angle
       state.messages.push({
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "reveal",
-        text: `Two misses — here is the mechanism: ${q.explanation} Now let's re-test this concept from another angle.`,
+        text: `Two misses. Mechanism: ${q.explanation} Now re-test this subskill from a different angle.`,
         timestamp: Date.now(),
       });
-      return spawnQuestion(state, snapshot, q.skillId, false, false);
+      // TUTOR-04 fix: strictly avoid repeating the just-revealed variant!
+      return spawnQuestion(state, snapshot, q.skillId, {
+        isDiagnostic: false,
+        isSpacedReview: false,
+        isUnpromptedRecall: false,
+        avoidVariantKey: q.variantKey,
+      });
     }
 
-    // Correct answer! Check independent demonstration + unprompted recall gate
+    // Correct answer! Derive unprompted recall strictly from the question itself (TUTOR-01 fix!)
     const countsAsIndependent = state.attemptsOnCurrent === 0;
-    const isRecall = Boolean(event.isUnpromptedRecall || q.isSpacedReview);
+    const isRecall = q.isUnpromptedRecall || q.isSpacedReview;
 
     if (countsAsIndependent) {
       skill.independentChecks += 1;
@@ -464,7 +615,6 @@ export function transitionTutor(
     }
 
     let promoted = false;
-    // Strict Jane Street rule: 2+ independent checks including >= 1 unprompted recall; auto-cap at 4/5
     if (skill.level < 4 && skill.independentChecks >= 2 && skill.unpromptedRecalls >= 1) {
       skill.level = (skill.level + 1) as MasteryLevel;
       skill.independentChecks = 0;
@@ -472,23 +622,36 @@ export function transitionTutor(
       promoted = true;
     }
 
+    // TUTOR-01 fix: When a skill earns its 1st independent check (at ANY level 0..3) without recall yet,
+    // queue a delayed unprompted recall after 1 intervening question (without overwriting an already-due recall!)
+    if (
+      !state.pendingRecallSkillId &&
+      countsAsIndependent &&
+      !promoted &&
+      skill.level < 4 &&
+      skill.unpromptedRecalls === 0
+    ) {
+      state.pendingRecallSkillId = skill.id;
+      state.interveningTurnsUntilRecall = 1;
+    }
+
     if (promoted) {
       state.messages.push({
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "map",
-        text: `Earned level up: ${skill.label} → ${skill.level}/5.\n\n${renderAsciiSkillMap(state)}`,
+        text: `Earned level up: ${skill.label} -> ${skill.level}/5.\n\n${renderAsciiSkillMap(state)}`,
         timestamp: Date.now(),
       });
     } else if (countsAsIndependent) {
-      const needRecall = skill.unpromptedRecalls === 0;
       state.messages.push({
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "feedback",
-        text: needRecall
-          ? `Accurate reasoning (${skill.independentChecks}/2 independent checks; needs an unprompted recall/spaced review check to level up).`
-          : `Accurate reasoning (${skill.independentChecks}/2 independent checks at level ${skill.level}).`,
+        text:
+          skill.unpromptedRecalls === 0
+            ? `Accurate (${skill.independentChecks}/2 independent checks). I will interleave another topic, then test unprompted recall to earn the next level.`
+            : `Accurate (${skill.independentChecks}/2 independent checks at level ${skill.level}).`,
         timestamp: Date.now(),
       });
     } else {
@@ -496,7 +659,7 @@ export function transitionTutor(
         id: makeMessageId(state.turn, state.messages.length),
         role: "tutor",
         kind: "feedback",
-        text: "Right after the hint — since it took a second attempt, it does not count as an unassisted check yet. Let's reinforce it.",
+        text: "Right after the hint. Because it took a second attempt, it does not count as an unassisted check yet.",
         timestamp: Date.now(),
       });
     }
@@ -514,8 +677,8 @@ export function transitionTutor(
       return state;
     }
 
-    // Occasionally trigger devil's advocate probe (every 3rd clean hit)
-    if (countsAsIndependent && !promoted && state.questionCounter % 3 === 0) {
+    // Devil's advocate check every 3rd clean non-recall question
+    if (countsAsIndependent && !promoted && !isRecall && state.questionCounter % 3 === 0) {
       state.awaitingDevilsAdvocate = true;
       state.messages.push({
         id: makeMessageId(state.turn, state.messages.length),
@@ -527,8 +690,15 @@ export function transitionTutor(
       return state;
     }
 
-    const next = chooseNextSkill(state);
-    return spawnQuestion(state, snapshot, next.skillId, false, next.isSpacedReview);
+    const plan = chooseNextQuestionPlan(state);
+    state.pendingRecallSkillId = plan.nextPending;
+    state.interveningTurnsUntilRecall = plan.nextDelay;
+    return spawnQuestion(state, snapshot, plan.skillId, {
+      isDiagnostic: false,
+      isSpacedReview: plan.isSpacedReview,
+      isUnpromptedRecall: plan.isUnpromptedRecall,
+      avoidVariantKey: plan.skillId === q.skillId ? q.variantKey : undefined,
+    });
   }
 
   return state;
@@ -542,6 +712,8 @@ export function serializeTutorState(state: TutorState): string {
     targetMastery: state.targetMastery,
     difficultyBias: state.difficultyBias,
     focusSkillId: state.focusSkillId,
+    pendingRecallSkillId: state.pendingRecallSkillId,
+    interveningTurnsUntilRecall: state.interveningTurnsUntilRecall,
     diagnosticRemaining: state.diagnosticRemaining,
     diagnosticCorrectBySkill: state.diagnosticCorrectBySkill,
     skills: state.skills,
@@ -566,6 +738,8 @@ export function deserializeTutorState(serialized: string): TutorState {
     turn: parsed.turn ?? 0,
     difficultyBias: parsed.difficultyBias ?? 0,
     focusSkillId: parsed.focusSkillId ?? "trend-regime",
+    pendingRecallSkillId: parsed.pendingRecallSkillId ?? null,
+    interveningTurnsUntilRecall: parsed.interveningTurnsUntilRecall ?? 0,
     diagnosticRemaining: parsed.diagnosticRemaining ?? [],
     diagnosticCorrectBySkill: parsed.diagnosticCorrectBySkill ?? {},
     skills: parsed.skills ?? base.skills,

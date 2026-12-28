@@ -2,33 +2,15 @@
 
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Calculator, FlaskConical, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartCanvas } from "@/components/ChartCanvas";
 import { TopNav } from "@/components/TopNav";
+import { formatNum as fmtNum, formatPct as fmtPct, formatPrice as fmtPrice, formatPriceInput } from "@/quant/format";
 import { computeStraddleBreakevens } from "@/quant/jpm-models";
 import type { AnalysisSnapshot, EvidenceClaim, Interval } from "@/quant/types";
 
 interface OperateWorkbenchProps {
   initialSnapshot: AnalysisSnapshot;
-}
-
-function fmtPrice(v: number): string {
-  if (v >= 1000) return v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
-  if (v >= 1) return v.toFixed(2);
-  if (v >= 0.01) return v.toFixed(4);
-  return v.toFixed(6);
-}
-
-function fmtPct(v: number | null, signed = true): string {
-  if (v === null || !Number.isFinite(v)) return "N/A";
-  const p = v * 100;
-  const sign = signed && p > 0 ? "+" : "";
-  return `${sign}${p.toFixed(2)}%`;
-}
-
-function fmtNum(v: number | null, d = 2): string {
-  if (v === null || !Number.isFinite(v)) return "N/A";
-  return v.toFixed(d);
 }
 
 export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
@@ -38,8 +20,11 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Signature Claim-to-Evidence state
-  const [activeClaim, setActiveClaim] = useState<EvidenceClaim | null>(null);
+  // UI-01 fix: separate hover preview from click/tap pinned claim so touch taps never self-cancel
+  const [hoveredClaim, setHoveredClaim] = useState<EvidenceClaim | null>(null);
+  const [pinnedClaim, setPinnedClaim] = useState<EvidenceClaim | null>(null);
+  const activeClaim = hoveredClaim ?? pinnedClaim;
+  const abortRef = useRef<AbortController | null>(null);
 
   // Chart overlay controls
   const [showBollinger, setShowBollinger] = useState(true);
@@ -53,19 +38,22 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
   // JPMorgan manual IV + straddle calculator state
   const [manualIvPct, setManualIvPct] = useState<string>("");
   const lastClose = snapshot.bars[snapshot.bars.length - 1]?.close ?? 100;
-  const [straddleStrike, setStraddleStrike] = useState<string>(lastClose.toFixed(2));
-  const [callPrem, setCallPrem] = useState<string>((lastClose * 0.035).toFixed(2));
-  const [putPrem, setPutPrem] = useState<string>((lastClose * 0.032).toFixed(2));
+  const [straddleStrike, setStraddleStrike] = useState<string>(formatPriceInput(lastClose));
+  const [callPrem, setCallPrem] = useState<string>(formatPriceInput(lastClose * 0.035));
+  const [putPrem, setPutPrem] = useState<string>(formatPriceInput(lastClose * 0.032));
 
   useEffect(() => {
     const c = snapshot.bars[snapshot.bars.length - 1]?.close ?? 100;
-    setStraddleStrike(c.toFixed(2));
-    setCallPrem((c * 0.035).toFixed(2));
-    setPutPrem((c * 0.032).toFixed(2));
+    setStraddleStrike(formatPriceInput(c));
+    setCallPrem(formatPriceInput(c * 0.035));
+    setPutPrem(formatPriceInput(c * 0.032));
   }, [snapshot.id, snapshot.bars]);
 
   const fetchSnapshot = useCallback(
     async (nextSymbol: string, nextInterval: Interval, ivDecimal?: number | null) => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
       setLoading(true);
       setErrorMsg(null);
       try {
@@ -74,17 +62,20 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
           interval: nextInterval,
         });
         if (ivDecimal && ivDecimal > 0) qs.set("iv", String(ivDecimal));
-        const res = await fetch(`/api/analyze?${qs.toString()}`);
+        const res = await fetch(`/api/analyze?${qs.toString()}`, { signal: ctrl.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as AnalysisSnapshot;
+        if (ctrl.signal.aborted) return;
         setSnapshot(data);
         setSymbol(data.instrument.symbol);
         setInterval(data.interval);
-        setActiveClaim(null);
+        setHoveredClaim(null);
+        setPinnedClaim(null);
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setErrorMsg(err instanceof Error ? err.message : "Could not load market data.");
       } finally {
-        setLoading(false);
+        if (!ctrl.signal.aborted) setLoading(false);
       }
     },
     [],
@@ -297,12 +288,17 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                   <button
                     key={claim.id}
                     type="button"
-                    onMouseEnter={() => setActiveClaim(claim)}
-                    onMouseLeave={() => setActiveClaim(null)}
-                    onFocus={() => setActiveClaim(claim)}
-                    onBlur={() => setActiveClaim(null)}
-                    onClick={() => setActiveClaim((prev) => (prev?.id === claim.id ? null : claim))}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "mouse") setHoveredClaim(claim);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === "mouse") setHoveredClaim(null);
+                    }}
+                    onFocus={() => setHoveredClaim(claim)}
+                    onBlur={() => setHoveredClaim(null)}
+                    onClick={() => setPinnedClaim((prev) => (prev?.id === claim.id ? null : claim))}
                     data-active={isSelected ? "true" : "false"}
+                    aria-pressed={pinnedClaim?.id === claim.id}
                     className="claim-row"
                   >
                     <div className="flex items-center justify-between gap-2">

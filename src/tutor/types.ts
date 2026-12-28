@@ -14,16 +14,17 @@ export interface SkillProgress {
   label: string;
   repoOrigin: "Qlib" | "GS-Quant" | "JPMorgan" | "Composite";
   level: MasteryLevel;
-  independentChecks: number; // total unassisted correct answers at current level
-  unpromptedRecalls: number; // unassisted recall / spaced review demonstrations at current level
+  independentChecks: number;
+  unpromptedRecalls: number;
   attempts: number;
   lastTestedTurn: number;
+  lastVariantKey?: number;
 }
 
 export interface TutorOption {
   id: string;
   label: string;
-  misconceptionProbe?: string; // narrowing Socratic follow-up if learner picks this wrong option
+  misconceptionProbe?: string;
 }
 
 export interface TutorQuestion {
@@ -31,8 +32,10 @@ export interface TutorQuestion {
   snapshotId: string;
   symbol: string;
   skillId: SkillId;
+  variantKey: number;
   difficulty: 1 | 2 | 3 | 4 | 5;
   isSpacedReview: boolean;
+  isUnpromptedRecall: boolean;
   isDiagnostic: boolean;
   maskIndicators: boolean;
   prompt: string;
@@ -60,12 +63,14 @@ export interface TutorMessage {
 export type TutorPhase = "idle" | "diagnostic" | "teaching" | "mastered";
 
 export interface TutorState {
-  version: "1.0";
+  version: "1.1";
   phase: TutorPhase;
   turn: number;
   targetMastery: 4 | 5;
   difficultyBias: -1 | 0 | 1;
   focusSkillId: SkillId;
+  pendingRecallSkillId: SkillId | null;
+  interveningTurnsUntilRecall: number;
   diagnosticRemaining: SkillId[];
   diagnosticCorrectBySkill: Partial<Record<SkillId, boolean>>;
   skills: Record<SkillId, SkillProgress>;
@@ -91,9 +96,9 @@ export type TutorEvent =
       type: "SUBMIT_ANSWER";
       optionId: string;
       reasoning?: string;
-      isUnpromptedRecall?: boolean;
     }
   | { type: "SUBMIT_DEFENSE"; defense: string }
   | { type: "SELECT_FOCUS"; skillId: SkillId }
+  | { type: "SYNC_SNAPSHOT" }
   | { type: "COMMAND"; command: TutorCommand }
   | { type: "RESUME_STATE"; serialized: string };

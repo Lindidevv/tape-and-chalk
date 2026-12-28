@@ -145,6 +145,7 @@ export interface RiskSummary {
   betaVsBenchmark: number | null;
   correlationVsBenchmark: number | null;
   benchmarkSymbol: string;
+  benchmarkNote?: string;
   underwaterSeries: number[]; // <= 0 per bar
   sampleBars: number;
 }
@@ -236,6 +237,7 @@ export interface EvidenceClaim {
   metricValue: string;
   formula: string;
   sourceRepo: "qlib" | "gs-quant" | "jpmorgan" | "composite";
+  factorKeys: string[];
   highlightRange: {
     startIndex: number;
     endIndex: number;

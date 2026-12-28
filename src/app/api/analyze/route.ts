@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SAMPLE_ALTMAN_FILINGS } from "@/data/fixtures";
+import { ILLUSTRATIVE_ALTMAN_SANDBOX } from "@/data/fixtures";
 import { loadMarketBars } from "@/data/providers";
 import { analyzeMarket } from "@/quant/engine";
 import type { Interval } from "@/quant/types";
@@ -25,18 +25,19 @@ export async function GET(request: NextRequest) {
       market.instrument.benchmarkSymbol !== market.instrument.symbol
         ? await loadMarketBars({
             symbol: market.instrument.benchmarkSymbol,
-            interval: interval === "4h" ? "1d" : interval,
+            interval: market.interval,
             forceFixture,
           })
         : market;
 
     const snapshot = analyzeMarket({
       instrument: market.instrument,
-      interval,
+      interval: market.interval,
       bars: market.bars,
       benchmarkBars: benchmark.bars,
+      benchmarkSource: benchmark.source,
       source: market.source,
-      altmanInputs: SAMPLE_ALTMAN_FILINGS[market.instrument.symbol] ?? null,
+      altmanInputs: ILLUSTRATIVE_ALTMAN_SANDBOX[market.instrument.symbol] ?? null,
       manualImpliedVol,
       warnings: market.warnings,
     });

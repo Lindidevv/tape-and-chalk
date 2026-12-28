@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Eye, EyeOff, GraduationCap, Play, RotateCcw, Save } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartCanvas } from "@/components/ChartCanvas";
 import { TopNav } from "@/components/TopNav";
 import type { AnalysisSnapshot, Interval } from "@/quant/types";
@@ -38,18 +38,24 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
   const [maskValues, setMaskValues] = useState(true);
   const [replayMode, setReplayMode] = useState(false);
   const [showAsciiMap, setShowAsciiMap] = useState(true);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const restored = deserializeTutorState(saved);
-        setTutor(restored);
+        // TUTOR-06 fix: reconcile restored state with current frozenSnapshot so no cross-symbol mismatch occurs
+        const synced = transitionTutor(
+          createInitialTutorState(4),
+          { type: "RESUME_STATE", serialized: saved },
+          initialSnapshot,
+        );
+        setTutor(synced);
       }
     } catch {
       // Ignore corrupt storage
     }
-  }, []);
+  }, [initialSnapshot]);
 
   const persistTutor = useCallback((next: TutorState) => {
     setTutor(next);
@@ -61,21 +67,26 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
   }, []);
 
   async function handleSymbolChange(nextSym: string, nextIv: Interval = interval) {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
       const res = await fetch(
         `/api/analyze?symbol=${encodeURIComponent(nextSym)}&interval=${encodeURIComponent(nextIv)}`,
+        { signal: ctrl.signal },
       );
       if (!res.ok) return;
       const data = (await res.json()) as AnalysisSnapshot;
+      if (ctrl.signal.aborted) return;
       setSnapshot(data);
       setSymbol(data.instrument.symbol);
       setInterval(data.interval);
-      // Only refresh the frozen snapshot if no question is actively pending!
-      if (!tutor.activeQuestion) {
-        setFrozenSnapshot(data);
+      setFrozenSnapshot(data);
+      if (tutor.activeQuestion) {
+        persistTutor(transitionTutor(tutor, { type: "SYNC_SNAPSHOT" }, data));
       }
     } catch {
-      // keep existing snapshot
+      // Ignore abort or transient fetch error
     }
   }
 
@@ -124,7 +135,11 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
     e.preventDefault();
     if (!resumeInput.trim()) return;
     try {
-      const restored = deserializeTutorState(resumeInput);
+      const restored = transitionTutor(
+        tutor,
+        { type: "RESUME_STATE", serialized: resumeInput },
+        frozenSnapshot,
+      );
       persistTutor(restored);
       setResumeInput("");
       setShowResumeBox(false);

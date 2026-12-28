@@ -1,21 +1,11 @@
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import { SAMPLE_ALTMAN_FILINGS } from "../src/data/fixtures";
+import { ILLUSTRATIVE_ALTMAN_SANDBOX } from "../src/data/fixtures";
 import { loadMarketBars } from "../src/data/providers";
 import { runBacktest } from "../src/quant/backtest";
 import { analyzeMarket } from "../src/quant/engine";
+import { formatNum, formatPct, formatPrice } from "../src/quant/format";
 import { createInitialTutorState, renderAsciiSkillMap, transitionTutor } from "../src/tutor/engine";
-
-function fmtPct(v: number | null, signed = true): string {
-  if (v === null || !Number.isFinite(v)) return "N/A";
-  const p = v * 100;
-  return `${signed && p > 0 ? "+" : ""}${p.toFixed(2)}%`;
-}
-
-function fmtNum(v: number | null, d = 2): string {
-  if (v === null || !Number.isFinite(v)) return "N/A";
-  return v.toFixed(d);
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -29,18 +19,19 @@ async function main() {
     market.instrument.benchmarkSymbol !== market.instrument.symbol
       ? await loadMarketBars({
           symbol: market.instrument.benchmarkSymbol,
-          interval: "1d",
+          interval: market.interval,
           forceFixture: fixtureMode,
         })
       : market;
 
   const snap = analyzeMarket({
     instrument: market.instrument,
-    interval: "1d",
+    interval: market.interval,
     bars: market.bars,
     benchmarkBars: bench.bars,
+    benchmarkSource: bench.source,
     source: market.source,
-    altmanInputs: SAMPLE_ALTMAN_FILINGS[market.instrument.symbol] ?? null,
+    altmanInputs: ILLUSTRATIVE_ALTMAN_SANDBOX[market.instrument.symbol] ?? null,
     warnings: market.warnings,
   });
 
@@ -70,10 +61,10 @@ async function main() {
     `  Provenance: ${snap.source.mode.toUpperCase()} · ${snap.source.provider} (${snap.bars.length} closed bars)`,
   );
   console.log(
-    `  Last Close: $${bar.close.toFixed(2)}  |  Regime: ${snap.regime.label} (${snap.regime.direction.toUpperCase()})`,
+    `  Last Close: $${formatPrice(bar.close)}  |  Regime: ${snap.regime.label} (${snap.regime.direction.toUpperCase()})`,
   );
   console.log(
-    `  Conventions: Annualization=${snap.conventions.annualizationFactor} · Std ddof=${snap.conventions.stdDdof} · Risk-Free=${fmtPct(snap.conventions.riskFreeRateAnnual, false)}`,
+    `  Conventions: Annualization=${snap.conventions.annualizationFactor} · Std ddof=${snap.conventions.stdDdof} · Risk-Free=${formatPct(snap.conventions.riskFreeRateAnnual, false)}`,
   );
   console.log("------------------------------------------------------------------------");
   console.log("  STRUCTURED MARKET READING (Claim -> Evidence)");
@@ -88,30 +79,30 @@ async function main() {
   console.log("  QLIB ALPHA158 & GS-QUANT TELEMETRY");
   console.log("------------------------------------------------------------------------");
   console.log(
-    `  OLS(20): Slope=${fmtPct(snap.factors.ols20.beta[last])}/bar  R²=${fmtNum(snap.factors.ols20.rsqr[last])}  Residual=${fmtPct(snap.factors.ols20.resi[last])}`,
+    `  OLS(20): Slope=${formatPct(snap.factors.ols20.beta[last])}/bar  R²=${formatNum(snap.factors.ols20.rsqr[last])}  Residual=${formatPct(snap.factors.ols20.resi[last])}`,
   );
   console.log(
-    `  Momentum: Wilder RSI(14)=${fmtNum(snap.indicators.rsi14.values[last], 1)}  MACD Hist=${fmtNum(snap.indicators.macd.histogram[last], 3)}  RSV(20)=${fmtPct(snap.factors.rsv20[last], false)}`,
+    `  Momentum: Wilder RSI(14)=${formatNum(snap.indicators.rsi14.values[last], 1)}  MACD Hist=${formatNum(snap.indicators.macd.histogram[last], 3)}  RSV(20)=${formatPct(snap.factors.rsv20[last], false)}`,
   );
   console.log(
-    `  Vol/Flow: Realized Vol(20)=${fmtPct(snap.indicators.realizedVol20[last], false)}  EWMA Vol=${fmtPct(snap.indicators.ewmaVol[last], false)}  CORD20=${fmtNum(snap.factors.cord20[last])}`,
+    `  Vol/Flow: Realized Vol(20)=${formatPct(snap.indicators.realizedVol20[last], false)}  EWMA Vol=${formatPct(snap.indicators.ewmaVol[last], false)}  CORD20=${formatNum(snap.factors.cord20[last])}`,
   );
   console.log(
-    `  Risk:     Max DD=${fmtPct(snap.risk.maxDrawdown)} (Recovery=${fmtPct(snap.risk.requiredRecovery)})  Sharpe=${fmtNum(snap.risk.sharpeRatio)}  Beta(${snap.risk.benchmarkSymbol})=${fmtNum(snap.risk.betaVsBenchmark)}`,
+    `  Risk:     Max DD=${formatPct(snap.risk.maxDrawdown)} (Recovery=${formatPct(snap.risk.requiredRecovery)})  Sharpe=${formatNum(snap.risk.sharpeRatio)}  Beta(${snap.risk.benchmarkSymbol})=${formatNum(snap.risk.betaVsBenchmark)}`,
   );
   console.log(
-    `  JPM Cone: 14D Expected Move=±${fmtPct(h14.straddleExpectedMovePct, false)} | GBM P05=$${h14.quantiles.p05.toFixed(2)}  P50=$${h14.quantiles.p50.toFixed(2)}  P95=$${h14.quantiles.p95.toFixed(2)}`,
+    `  JPM Cone: 14D Expected Move=±${formatPct(h14.straddleExpectedMovePct, false)} | GBM P05=$${formatPrice(h14.quantiles.p05)}  P50=$${formatPrice(h14.quantiles.p50)}  P95=$${formatPrice(h14.quantiles.p95)}`,
   );
   if (snap.creditHealth.status === "available") {
     console.log(
-      `  Altman Z'': ${snap.creditHealth.score.toFixed(2)} (${snap.creditHealth.zone.toUpperCase()}, ~${snap.creditHealth.indicativeRating}, filed ${snap.creditHealth.filedDate})`,
+      `  Altman Z'': ${snap.creditHealth.score.toFixed(2)} (${snap.creditHealth.zone.toUpperCase()}, ~${snap.creditHealth.indicativeRating}, ${snap.creditHealth.sourceLabel}, filed ${snap.creditHealth.filedDate})`,
     );
   } else {
-    console.log(`  Altman Z'': ${snap.creditHealth.status.toUpperCase()} — ${snap.creditHealth.reason}`);
+    console.log(`  Altman Z'': ${snap.creditHealth.status.toUpperCase()} - ${snap.creditHealth.reason}`);
   }
   console.log("------------------------------------------------------------------------");
   console.log(
-    `  WALK-FORWARD (${bt.strategyName}): Strategy=${fmtPct(bt.totalReturnCompound)} vs B&H=${fmtPct(bt.buyAndHoldReturn)} | Trades=${bt.tradeCount} | TS-IC=${fmtNum(bt.timeSeriesIc, 3)} (N_eff=${bt.effectiveSampleSize})`,
+    `  WALK-FORWARD (${bt.strategyName}): Strategy=${formatPct(bt.totalReturnCompound)} vs B&H=${formatPct(bt.buyAndHoldReturn)} | Trades=${bt.tradeCount} | TS-IC=${formatNum(bt.timeSeriesIc, 3)} (N_eff=${bt.effectiveSampleSize})`,
   );
   console.log("========================================================================\n");
 
@@ -120,7 +111,6 @@ async function main() {
     return;
   }
 
-  // Interactive CLI Socratic Tutor
   const rl = readline.createInterface({ input, output });
   let tutor = createInitialTutorState(4);
   tutor = transitionTutor(tutor, { type: "START_DIAGNOSTIC" }, snap);
@@ -128,12 +118,28 @@ async function main() {
 
   while (tutor.activeQuestion) {
     const q = tutor.activeQuestion;
+
+    // TUTOR-02 fix: branch properly on awaitingDevilsAdvocate!
+    if (tutor.awaitingDevilsAdvocate) {
+      console.log(`\n[DEVIL'S ADVOCATE] ${q.devilsAdvocatePrompt}`);
+      const defense = (await rl.question("\nDefend your reasoning (or type 'quit'): ")).trim();
+      if (defense.toLowerCase() === "quit" || defense.toLowerCase() === "exit") break;
+      const prevLen = tutor.messages.length;
+      tutor = transitionTutor(tutor, { type: "SUBMIT_DEFENSE", defense }, snap);
+      for (const m of tutor.messages.slice(prevLen)) {
+        if (m.role === "tutor") console.log("\n" + m.text);
+      }
+      continue;
+    }
+
     console.log(`\n${q.prompt}`);
     console.log(`Context: ${q.chartContext}`);
     for (const opt of q.options) {
       console.log(`  [${opt.id}] ${opt.label}`);
     }
-    const raw = (await rl.question("\nYour choice (a/b/c/d) or command (show progress, just tell me, quit): ")).trim();
+    const raw = (
+      await rl.question("\nYour choice (a/b/c/d) or command (show progress, harder, easier, just tell me, save state, quit): ")
+    ).trim();
     if (raw.toLowerCase() === "quit" || raw.toLowerCase() === "exit") break;
 
     if (["show progress", "harder", "easier", "just tell me", "save state"].includes(raw.toLowerCase())) {
