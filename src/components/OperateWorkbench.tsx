@@ -4,7 +4,11 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BookOpen, Calculator, FlaskConical, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartCanvas } from "@/components/ChartCanvas";
+import { TapeFibresCanvas } from "@/components/TapeFibresCanvas";
 import { TopNav } from "@/components/TopNav";
+import { CountUp } from "@/components/react-bits/CountUp";
+import { DecryptedText } from "@/components/react-bits/DecryptedText";
+import { SpotlightSurface } from "@/components/react-bits/SpotlightSurface";
 import { formatNum as fmtNum, formatPct as fmtPct, formatPrice as fmtPrice, formatPriceInput } from "@/quant/format";
 import { computeStraddleBreakevens } from "@/quant/jpm-models";
 import type { AnalysisSnapshot, EvidenceClaim, Interval } from "@/quant/types";
@@ -111,7 +115,11 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
 
       <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
         {/* Asset Headline Strip */}
-        <section className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
+        <section
+          data-reveal="up"
+          data-intro=""
+          className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5"
+        >
           <div>
             <div className="flex flex-wrap items-baseline gap-3">
               <h1 className="font-display text-3xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
@@ -125,16 +133,16 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
               </span>
             </div>
             <p className="mt-1.5 max-w-[70ch] text-sm text-[var(--muted)]">
-              Hover or focus any claim in the Market Reading to highlight the exact candle window, structural level, and formula on the chart.
+              Select or focus any claim in the Market Reading to highlight the exact candle window, structural level, and formula on the chart.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <div className="text-right">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+            <div className="text-left sm:text-right">
               <div className="font-mono-num text-2xl font-semibold tracking-[-0.02em] text-[var(--ink)] sm:text-3xl">
-                ${fmtPrice(lastClose)}
+                $<CountUp value={lastClose} format={fmtPrice} />
               </div>
-              <div className="mt-0.5 flex items-center justify-end gap-3 font-mono-num text-xs">
+              <div className="mt-0.5 flex items-center justify-start gap-3 font-mono-num text-xs sm:justify-end">
                 <span style={{ color: oneBarRet >= 0 ? "var(--positive)" : "var(--negative)" }}>
                   {oneBarRet >= 0 ? "▲" : "▼"} {fmtPct(oneBarRet)} 1B
                 </span>
@@ -144,18 +152,23 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
               </div>
             </div>
 
-            <div className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2">
+            <SpotlightSurface className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2">
               <div className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
                 Regime Classification
               </div>
               <div className="mt-0.5 flex items-center gap-2 text-sm font-semibold" style={{ color: regimeColor }}>
                 {snapshot.regime.direction === "bullish" && <TrendingUp className="h-4 w-4" aria-hidden="true" />}
                 {snapshot.regime.direction === "bearish" && <TrendingDown className="h-4 w-4" aria-hidden="true" />}
-                <span>{snapshot.regime.label}</span>
+                <DecryptedText text={snapshot.regime.label} />
               </div>
-            </div>
+            </SpotlightSurface>
           </div>
         </section>
+
+        {/* Subtle Ambrel ambient copper-fibre horizon ribbon (driven on GSAP single clock) */}
+        <div className="mb-4 overflow-hidden rounded-[3px] border border-[var(--line)] bg-[var(--well)]">
+          <TapeFibresCanvas mode="ambient" height={54} />
+        </div>
 
         {errorMsg && (
           <div role="alert" className="mb-4 rounded-[3px] border border-[var(--negative)] bg-[var(--negative-soft)] px-4 py-2.5 text-sm text-[var(--ink)]">

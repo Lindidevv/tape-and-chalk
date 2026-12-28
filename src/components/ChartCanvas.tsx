@@ -580,7 +580,7 @@ export function ChartCanvas({
       {/* Crosshair OHLCV Telemetry Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-3 font-mono-num">
-          <span className="text-[var(--muted)]">{bar ? fmtDate(bar.timestamp) : "—"}</span>
+          <span className="text-[var(--muted)]">{bar ? fmtDate(bar.timestamp) : "--"}</span>
           {bar && (
             <>
               <span>O <strong className="font-medium text-[var(--ink)]">{fmtPrice(bar.open)}</strong></span>
@@ -600,10 +600,10 @@ export function ChartCanvas({
           {!maskIndicators && (
             <>
               <span className="hidden text-[var(--muted)] sm:inline">
-                RSI(14) <strong className="text-[var(--accent)]">{rsiVal !== null ? rsiVal.toFixed(1) : "—"}</strong>
+                RSI(14) <strong className="text-[var(--accent)]">{rsiVal !== null ? rsiVal.toFixed(1) : "--"}</strong>
               </span>
               <span className="hidden text-[var(--muted)] md:inline">
-                R²(20) <strong className="text-[var(--ink)]">{rsqrVal !== null ? rsqrVal.toFixed(2) : "—"}</strong>
+                R²(20) <strong className="text-[var(--ink)]">{rsqrVal !== null ? rsqrVal.toFixed(2) : "--"}</strong>
               </span>
             </>
           )}

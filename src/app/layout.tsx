@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
+import { Motion } from "@/components/Motion";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -56,6 +57,9 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+// Runs before first paint: hidden-until-revealed styles apply only when JS and motion are allowed.
+const FLAGS_SCRIPT = `document.documentElement.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion');`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -67,6 +71,7 @@ export default function RootLayout({
     name: "Tape & Chalk",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
+    url: SITE_URL,
     description:
       "Stock and crypto quantitative technical analysis workbench and Jane Street Socratic learning studio.",
   };
@@ -75,16 +80,35 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${newsreader.variable} ${schibsted.variable} ${jetbrains.variable}`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: FLAGS_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-[var(--ground)] text-[var(--ink)] antialiased">
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
+
+        {/* MotionSites subtle atmospheric grain + architectural rails (pointer-events-none) */}
+        <div className="chalk-grain" aria-hidden="true" />
+        <div className="arch-rails" aria-hidden="true" />
+
+        {/* Persistent Awwwards Tape-Shutter Page Transition Curtain */}
+        <div id="curtain" aria-hidden="true">
+          <div className="curtain__panel">
+            <div className="curtain__rule" />
+          </div>
+        </div>
+
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
         />
         {children}
+        <Motion />
       </body>
     </html>
   );

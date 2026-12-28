@@ -220,7 +220,11 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
       />
 
       <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
-        <section className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
+        <section
+          data-reveal="up"
+          data-intro=""
+          className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5"
+        >
           <div>
             <h1 className="font-display text-3xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
               Walk-Forward Research Lab

@@ -171,7 +171,11 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
       />
 
       <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
-        <section className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5">
+        <section
+          data-reveal="up"
+          data-intro=""
+          className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--line)] pb-5"
+        >
           <div>
             <h1 className="font-display text-3xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
               Socratic Learning Studio
@@ -210,7 +214,12 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
               <span>{replayMode ? "Reveal Future 10 Bars" : "Replay Mode (Hide Last 10)"}</span>
             </button>
 
-            <button type="button" onClick={startDiagnostic} className="btn-primary text-xs">
+            <button
+              type="button"
+              onClick={startDiagnostic}
+              data-magnetic="0.18"
+              className="btn-primary text-xs"
+            >
               <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{tutor.phase === "idle" ? "Start 4-Question Diagnostic" : "Restart Diagnostic"}</span>
             </button>
@@ -345,7 +354,12 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                   Before teaching, I will ask 4 calibration questions drawn from {frozenSnapshot.instrument.symbol}&apos;s live candles, regression fit, volatility cone, and backtest discipline.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button type="button" onClick={startDiagnostic} className="btn-primary text-xs">
+                  <button
+              type="button"
+              onClick={startDiagnostic}
+              data-magnetic="0.18"
+              className="btn-primary text-xs"
+            >
                     Begin 4-Question Diagnostic
                   </button>
                   <button

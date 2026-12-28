@@ -50,8 +50,8 @@ export function TopNav({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--ground)]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link
             href="/"
             prefetch={false}
@@ -65,7 +65,7 @@ export function TopNav({
             </span>
           </Link>
 
-          <nav aria-label="Primary" className="flex items-center gap-4 sm:gap-5">
+          <nav aria-label="Primary" className="flex flex-wrap items-center gap-x-3.5 gap-y-1 sm:gap-5">
             {NAV_ITEMS.map((item) => {
               const active = pathname === item.href;
               return (
@@ -84,9 +84,9 @@ export function TopNav({
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
           {onSelectSymbol && symbol && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="symbol-select" className="sr-only">
                 Select watchlist asset
               </label>
@@ -96,7 +96,7 @@ export function TopNav({
                 onChange={(e) => {
                   if (e.target.value !== "CUSTOM") onSelectSymbol(e.target.value);
                 }}
-                className="btn-instrument font-mono-num cursor-pointer pr-7 text-xs"
+                className="btn-instrument font-mono-num max-w-[175px] cursor-pointer pr-6 text-xs sm:max-w-none sm:pr-7"
               >
                 {WATCHLIST.map((w) => (
                   <option key={w.symbol} value={w.symbol} className="bg-[var(--surface)] text-[var(--ink)]">
@@ -121,8 +121,8 @@ export function TopNav({
                     type="text"
                     value={customInput}
                     onChange={(e) => setCustomInput(e.target.value)}
-                    placeholder="Ticker (AMD, DOGE)"
-                    className="h-9 w-36 rounded-l-[3px] border border-[var(--line)] bg-[var(--well)] pl-8 pr-2 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none sm:w-44"
+                    placeholder="Ticker (AMD)"
+                    className="h-9 w-28 rounded-l-[3px] border border-[var(--line)] bg-[var(--well)] pl-8 pr-2 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none sm:w-44"
                   />
                   <button
                     type="submit"
@@ -167,6 +167,7 @@ export function TopNav({
             <Link
               href={symbol ? `/learn?symbol=${encodeURIComponent(symbol)}` : "/learn"}
               prefetch={false}
+              data-magnetic="0.18"
               className="btn-primary text-xs"
             >
               <span>Socratic Drill</span>

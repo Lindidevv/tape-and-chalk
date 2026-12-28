@@ -28,14 +28,33 @@ body {
   font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
   caret-color: var(--accent);
 }
 
+/* Lenis smooth-scroll root contract */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
 ::selection {
-  background-color: var(--accent);
-  color: var(--accent-ink);
+  background-color: rgba(229, 154, 60, 0.28);
+  color: var(--ink);
 }
 
 ::-webkit-scrollbar {
@@ -50,7 +69,7 @@ body {
   border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(229, 154, 60, 0.5);
+  background: rgba(229, 154, 60, 0.55);
 }
 
 /* Accessibility: visible copper focus ring everywhere */
@@ -63,7 +82,7 @@ body {
   position: fixed;
   top: -120px;
   left: 16px;
-  z-index: 100;
+  z-index: 110;
   background: var(--accent);
   color: var(--accent-ink);
   padding: 10px 16px;
@@ -76,6 +95,64 @@ body {
   top: 12px;
 }
 
+/* MotionSites craft: subtle film/chalk fractal noise layer (unifies canvas & obsidian) */
+.chalk-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+}
+
+/* MotionSites craft: 1px architectural container guide rails on wide desktop */
+.arch-rails {
+  position: fixed;
+  inset: 0;
+  max-width: 1440px;
+  margin-inline: auto;
+  border-left: 1px solid rgba(241, 237, 228, 0.045);
+  border-right: 1px solid rgba(241, 237, 228, 0.045);
+  pointer-events: none;
+  z-index: 5;
+}
+@media (max-width: 1460px) {
+  .arch-rails {
+    display: none;
+  }
+}
+
+/* Persistent Awwwards Tape-Shutter Page Transition Curtain (GSAP owns transform) */
+#curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  visibility: hidden;
+  overflow: hidden;
+}
+.curtain__panel {
+  position: absolute;
+  inset: 0;
+  background: var(--curtain);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.curtain__rule {
+  width: min(88vw, 1280px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  transform-origin: left center;
+}
+
+/* Hidden-until-revealed gated strictly on html.motion (safe under no-JS & reduced motion) */
+html.motion [data-reveal] {
+  visibility: hidden;
+}
+
 .font-display {
   font-family: var(--font-display), Georgia, serif;
 }
@@ -83,6 +160,33 @@ body {
 .font-mono-num {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* React Bits SpotlightSurface: subtle pointer-tracked copper-chalk radial sheen */
+.spotlight-surface {
+  position: relative;
+  overflow: hidden;
+}
+.spotlight-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(229, 154, 60, 0.11),
+    transparent 70%
+  );
+  transition: opacity 280ms var(--ease-tick);
+}
+.spotlight-surface:hover::before {
+  opacity: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .spotlight-surface::before {
+    display: none;
+  }
 }
 
 /* Primary nav link: sliding copper rule under label (motion verb: tick and settle) */
@@ -123,7 +227,7 @@ body {
   color: var(--ink);
 }
 
-/* Primary CTA: copper fill flood with directional arrow shift */
+/* Primary CTA: copper fill with directional arrow kick + soft ambient shadow */
 .btn-primary {
   position: relative;
   display: inline-flex;
@@ -143,12 +247,12 @@ body {
     color 240ms var(--ease-tick), box-shadow 240ms var(--ease-tick);
 }
 .btn-primary:hover {
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
   background-color: #f0ab52;
-  box-shadow: 0 6px 20px rgba(229, 154, 60, 0.22);
+  box-shadow: 0 8px 24px rgba(229, 154, 60, 0.24);
 }
 .btn-primary:active {
-  transform: translateY(0);
+  transform: scale(0.98);
 }
 .btn-primary svg {
   transition: transform 240ms var(--ease-tick);
@@ -172,12 +276,17 @@ body {
   border: 1px solid var(--line);
   border-radius: 3px;
   transition: transform 200ms var(--ease-tick), border-color 200ms var(--ease-tick),
-    background-color 200ms var(--ease-tick), color 200ms var(--ease-tick);
+    background-color 200ms var(--ease-tick), color 200ms var(--ease-tick),
+    box-shadow 200ms var(--ease-tick);
 }
 .btn-instrument:hover {
   border-color: var(--accent);
   background-color: var(--surface-raised);
   transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+.btn-instrument:active {
+  transform: scale(0.98);
 }
 .btn-instrument[data-active="true"] {
   border-color: var(--accent);
@@ -196,7 +305,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 3px;
   transition: transform 220ms var(--ease-tick), border-color 220ms var(--ease-tick),
-    background-color 220ms var(--ease-tick);
+    background-color 220ms var(--ease-tick), box-shadow 220ms var(--ease-tick);
 }
 .claim-row:hover,
 .claim-row:focus-visible,
@@ -204,6 +313,7 @@ body {
   border-color: var(--accent);
   background-color: var(--surface-raised);
   transform: translateX(3px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
 }
 
 /* Living idle telemetry pulse (the quiet concept heartbeat at rest) */
@@ -239,5 +349,11 @@ body {
   .telemetry-dot {
     animation: none;
     opacity: 1;
+  }
+  .spotlight-surface::before {
+    display: none;
+  }
+  html.motion [data-reveal] {
+    visibility: visible !important;
   }
 }
