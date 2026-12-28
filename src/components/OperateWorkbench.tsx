@@ -13,6 +13,7 @@ import {
   Compass,
   FlaskConical,
   HelpCircle,
+  Search,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -28,8 +29,10 @@ import { CountUp } from "@/components/react-bits/CountUp";
 import { DecryptedText } from "@/components/react-bits/DecryptedText";
 import { SpotlightSurface } from "@/components/react-bits/SpotlightSurface";
 import { WATCHLIST } from "@/data/fixtures";
+import { scrollToTarget } from "@/engine";
 import { prefersReducedMotion } from "@/engine/env";
-import { buildBeginnerBrief, type ChartLineGuide } from "@/quant/beginner";
+import { GUIDE_SWATCH_COLOR, getMeterVisuals, getMoodColor } from "@/lib/tone";
+import { buildBeginnerBrief, type ChartGuideId } from "@/quant/beginner";
 import {
   formatNum as fmtNum,
   formatPct as fmtPct,
@@ -46,26 +49,28 @@ interface OperateWorkbenchProps {
 }
 
 const GUIDE_TO_OVERLAY_FOCUS: Record<
-  ChartLineGuide["id"],
+  ChartGuideId,
   "regression" | "bollinger" | "rsi" | "volume" | "drawdown" | "cone" | undefined
 > = {
   candles: undefined,
+  averages: undefined,
   trend: "regression",
   bollinger: "bollinger",
   cone: "cone",
-  rsi: "rsi",
+  rsi: undefined, // do not lock sub-pane when user switches MACD/Volume/Drop %
 };
 
 export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
   const [snapshot, setSnapshot] = useState<AnalysisSnapshot>(initialSnapshot);
   const [symbol, setSymbol] = useState(initialSnapshot.instrument.symbol);
   const [interval, setInterval] = useState<Interval>(initialSnapshot.interval);
+  const [mobileTicker, setMobileTicker] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Beginner-first default with 1-click Quant Details toggle
   const [viewMode, setViewMode] = useState<"beginner" | "quant">("beginner");
-  const [selectedGuideId, setSelectedGuideId] = useState<ChartLineGuide["id"]>("trend");
+  const [selectedGuideId, setSelectedGuideId] = useState<ChartGuideId>("trend");
   const [tourStepIdx, setTourStepIdx] = useState<number | null>(null);
 
   // Quant Details Claim-to-Evidence state (separate hover preview from pinned click)
@@ -202,12 +207,14 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
     Math.max(0, Number(putPrem) || 0),
   );
 
-  const regimeColor =
-    brief.mood === "bullish"
-      ? "var(--positive)"
-      : brief.mood === "bearish"
-        ? "var(--negative)"
-        : "var(--accent-cyan)";
+  const regimeColor = getMoodColor(brief.mood);
+  const isTourActive = tourStepIdx !== null;
+
+  const startGuidedTour = useCallback(() => {
+    setViewMode("beginner");
+    setTourStepIdx(0);
+    requestAnimationFrame(() => scrollToTarget("#chart-desk"));
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -225,10 +232,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
           snapshot={snapshot}
           brief={brief}
           oneBarRet={oneBarRet}
-          onStartTour={() => {
-            setViewMode("beginner");
-            setTourStepIdx(0);
-          }}
+          onStartTour={startGuidedTour}
         />
 
         {/* 2. Live Beginner-First Interactive Chart Studio */}
@@ -237,10 +241,92 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
           ref={studioStageRef}
           className="mx-auto w-full max-w-[1400px] scroll-mt-24 px-4 py-10 sm:px-6 lg:py-14"
         >
+          {/* Mobile-only Asset Dropdown, Custom Ticker Search, 1D/1W & Provenance Strip */}
+          <section
+            aria-label="Mobile asset controls"
+            className="glass-panel mb-5 flex flex-col gap-2.5 p-3.5 md:hidden"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="mobile-symbol-select" className="sr-only">
+                Select asset
+              </label>
+              <select
+                id="mobile-symbol-select"
+                value={WATCHLIST.some((w) => w.symbol === symbol) ? symbol : "CUSTOM"}
+                onChange={(e) => {
+                  if (e.target.value !== "CUSTOM") fetchSnapshot(e.target.value, interval);
+                }}
+                className="btn-instrument font-mono-num min-w-0 flex-1 text-xs"
+              >
+                {WATCHLIST.map((w) => (
+                  <option key={w.symbol} value={w.symbol} className="bg-[#0d121c] text-[var(--ink)]">
+                    {w.symbol} · {w.name}
+                  </option>
+                ))}
+                {!WATCHLIST.some((w) => w.symbol === symbol) && (
+                  <option value="CUSTOM" className="bg-[#0d121c] text-[var(--ink)]">
+                    {symbol} (Custom)
+                  </option>
+                )}
+              </select>
+
+              <div className="flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-0.5">
+                {(["1d", "1w"] as Interval[]).map((iv) => (
+                  <button
+                    key={iv}
+                    type="button"
+                    onClick={() => fetchSnapshot(symbol, iv)}
+                    data-active={interval === iv ? "true" : "false"}
+                    className="min-h-[32px] rounded-full px-2.5 font-mono-num text-xs uppercase text-[var(--muted)] data-[active=true]:bg-[var(--accent)] data-[active=true]:font-semibold data-[active=true]:text-[var(--accent-ink)]"
+                  >
+                    {iv}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const cleaned = mobileTicker.trim().toUpperCase();
+                  if (!cleaned) return;
+                  fetchSnapshot(cleaned, interval);
+                  setMobileTicker("");
+                }}
+                className="flex flex-1 items-center"
+              >
+                <label htmlFor="mobile-custom-ticker" className="sr-only">
+                  Enter any stock or crypto ticker
+                </label>
+                <div className="relative flex flex-1 items-center">
+                  <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--muted)]" />
+                  <input
+                    id="mobile-custom-ticker"
+                    type="text"
+                    value={mobileTicker}
+                    onChange={(e) => setMobileTicker(e.target.value)}
+                    placeholder="Any ticker (SPY, AMD, DOGE)"
+                    className="h-9 w-full rounded-l-full border border-[var(--line)] bg-[var(--well)] pl-8 pr-2 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
+                  />
+                  <button
+                    type="submit"
+                    className="btn-instrument h-9 rounded-l-none rounded-r-full border-l-0 px-3 text-xs"
+                  >
+                    Go
+                  </button>
+                </div>
+              </form>
+              <span className="shrink-0 rounded-full border border-[var(--line)] bg-[var(--well)] px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--accent)]">
+                {snapshot.source.mode}
+              </span>
+            </div>
+          </section>
+
           {/* Quick-Pick Asset Pills + Mode Toggle Bar */}
           <section className="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Popular assets">
-              {WATCHLIST.slice(0, 6).map((item) => {
+              {WATCHLIST.map((item) => {
                 const active = item.symbol === symbol;
                 return (
                   <button
@@ -251,7 +337,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                     className="btn-instrument font-mono-num text-xs"
                   >
                     <span>{item.symbol}</span>
-                    <span className="hidden text-[var(--muted)] sm:inline">{item.name}</span>
+                    <span className="hidden text-[var(--muted)] lg:inline">{item.name}</span>
                   </button>
                 );
               })}
@@ -290,8 +376,11 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
               <button
                 type="button"
                 onClick={() => {
-                  setViewMode("beginner");
-                  setTourStepIdx((prev) => (prev === null ? 0 : null));
+                  if (tourStepIdx !== null) {
+                    setTourStepIdx(null);
+                  } else {
+                    startGuidedTour();
+                  }
                 }}
                 data-active={tourStepIdx !== null ? "true" : "false"}
                 className="btn-instrument text-xs"
@@ -302,78 +391,80 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
             </div>
           </section>
 
-          {/* Plain-English 3-Second Verdict Banner */}
-          <SpotlightSurface className="glass-panel mb-6 p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="max-w-[68ch]">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--well)] px-3 py-1 text-xs font-semibold"
-                    style={{ color: regimeColor }}
-                  >
-                    {brief.mood === "bullish" && <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {brief.mood === "bearish" && <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}
-                    <DecryptedText text={snapshot.regime.label} />
-                  </span>
-                  <span className="font-mono-num text-xs text-[var(--muted)]">
-                    {snapshot.instrument.symbol} · {snapshot.instrument.assetClass.toUpperCase()} ·{" "}
-                    {snapshot.conventions.annualizationFactor}d basis
-                  </span>
+          {/* Plain-English 3-Second Verdict Banner (collapses cleanly while Guided Tour is docked so chart stays above the fold!) */}
+          {!isTourActive && (
+            <SpotlightSurface className="glass-panel mb-6 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-5">
+                <div className="max-w-[68ch]">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--well)] px-3 py-1 text-xs font-semibold"
+                      style={{ color: regimeColor }}
+                    >
+                      {brief.mood === "bullish" && <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {brief.mood === "bearish" && <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <DecryptedText text={snapshot.regime.label} />
+                    </span>
+                    <span className="font-mono-num text-xs text-[var(--muted)]">
+                      {snapshot.instrument.symbol} · {snapshot.instrument.assetClass.toUpperCase()} ·{" "}
+                      {snapshot.conventions.annualizationFactor}d basis
+                    </span>
+                  </div>
+
+                  <h2 className="mt-3 font-display text-2xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
+                    {brief.headline}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
+                    {brief.summary}
+                  </p>
+                  <p className="mt-3 text-xs leading-relaxed text-[var(--ink)]/90 sm:text-sm">
+                    <strong className="text-[var(--accent)]">What to watch next:</strong>{" "}
+                    {brief.whatToWatchNext}
+                  </p>
                 </div>
 
-                <h2 className="mt-3 font-display text-2xl font-medium tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
-                  {brief.headline}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
-                  {brief.summary}
-                </p>
-                <p className="mt-3 text-xs leading-relaxed text-[var(--ink)]/90 sm:text-sm">
-                  <strong className="text-[var(--accent)]">What to watch next:</strong>{" "}
-                  {brief.whatToWatchNext}
-                </p>
+                {/* Price & Key Beginner Levels */}
+                <div className="grid w-full grid-cols-2 gap-2.5 sm:w-auto sm:min-w-[330px]">
+                  <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-3">
+                    <div className="text-[11px] text-[var(--muted)]">Current Price</div>
+                    <div className="mt-1 font-mono-num text-lg font-semibold text-[var(--ink)]">
+                      $<CountUp value={lastClose} format={fmtPrice} />
+                    </div>
+                    <div
+                      className="mt-0.5 font-mono-num text-[11px]"
+                      style={{ color: oneBarRet >= 0 ? "var(--positive)" : "var(--negative)" }}
+                    >
+                      {oneBarRet >= 0 ? "▲" : "▼"} {fmtPct(oneBarRet)} 1B · 20B {fmtPct(roc20)}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-3">
+                    <div className="text-[11px] text-[var(--muted)]">Typical 14-Day Swing</div>
+                    <div className="mt-1 font-mono-num text-base font-semibold text-[var(--accent)]">
+                      {brief.keyLevels.expected14dMovePctLabel}
+                    </div>
+                    <div className="mt-0.5 font-mono-num text-[11px] text-[var(--muted)]">
+                      {brief.keyLevels.expected14dMoveDollarsLabel}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-2.5">
+                    <div className="text-[11px] text-[var(--muted)]">20-Candle Floor</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-medium text-[var(--ink)]">
+                      {brief.keyLevels.recentFloorLabel}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-2.5">
+                    <div className="text-[11px] text-[var(--muted)]">20-Candle Ceiling</div>
+                    <div className="mt-0.5 font-mono-num text-sm font-medium text-[var(--ink)]">
+                      {brief.keyLevels.recentCeilingLabel}
+                    </div>
+                  </div>
+                </div>
               </div>
-
-              {/* Price & Key Beginner Levels */}
-              <div className="grid w-full grid-cols-2 gap-2.5 sm:w-auto sm:min-w-[330px]">
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-3">
-                  <div className="text-[11px] text-[var(--muted)]">Current Price</div>
-                  <div className="mt-1 font-mono-num text-lg font-semibold text-[var(--ink)]">
-                    $<CountUp value={lastClose} format={fmtPrice} />
-                  </div>
-                  <div
-                    className="mt-0.5 font-mono-num text-[11px]"
-                    style={{ color: oneBarRet >= 0 ? "var(--positive)" : "var(--negative)" }}
-                  >
-                    {oneBarRet >= 0 ? "▲" : "▼"} {fmtPct(oneBarRet)} 1B · 20B {fmtPct(roc20)}
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-3">
-                  <div className="text-[11px] text-[var(--muted)]">Typical 14-Day Swing</div>
-                  <div className="mt-1 font-mono-num text-base font-semibold text-[var(--accent)]">
-                    {brief.keyLevels.expected14dMoveLabel.split(" ")[0]}
-                  </div>
-                  <div className="mt-0.5 font-mono-num text-[11px] text-[var(--muted)]">
-                    {brief.keyLevels.expected14dMoveLabel.split(" ").slice(1).join(" ")}
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-2.5">
-                  <div className="text-[11px] text-[var(--muted)]">20-Candle Floor</div>
-                  <div className="mt-0.5 font-mono-num text-sm font-medium text-[var(--ink)]">
-                    {brief.keyLevels.recentFloorLabel}
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/80 px-3.5 py-2.5">
-                  <div className="text-[11px] text-[var(--muted)]">20-Candle Ceiling</div>
-                  <div className="mt-0.5 font-mono-num text-sm font-medium text-[var(--ink)]">
-                    {brief.keyLevels.recentCeilingLabel}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </SpotlightSurface>
+            </SpotlightSurface>
+          )}
 
           {errorMsg && (
             <div
@@ -394,72 +485,40 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
             </div>
           )}
 
-          {/* Active 4-Step Guided Chart Tour Spotlight Bar */}
+          {/* Compact Active 4-Step Guided Chart Tour Spotlight Bar (keeps live candlesticks visible in viewport!) */}
+          <div id="chart-desk" className="scroll-mt-24">
           {activeTourStep && (
             <div
               role="region"
               aria-label="Interactive guided chart tour"
-              className="glass-panel mb-5 border-[var(--accent-cyan)]/45 p-5"
+              className="glass-panel mb-4 border-[var(--accent-cyan)]/45 p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="rounded-full bg-[var(--cyan-soft)] px-3 py-1 font-mono-num text-xs font-semibold text-[var(--accent-cyan)]">
                     Step {activeTourStep.stepNumber} of {brief.tourSteps.length}
                   </span>
-                  <h3 className="font-display text-lg font-medium text-[var(--ink)]">
+                  <h3 className="font-display text-base font-medium text-[var(--ink)] sm:text-lg">
                     {activeTourStep.title}
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setTourStepIdx(null)}
-                  className="btn-instrument px-3 py-1 text-xs"
-                  aria-label="Close guided tour"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Close</span>
-                </button>
-              </div>
-
-              <p className="mt-3 max-w-[78ch] text-sm leading-relaxed text-[var(--ink)]/90">
-                {activeTourStep.body}
-              </p>
-              <p className="mt-2 text-xs text-[var(--accent)]">
-                <strong>Key takeaway:</strong> {activeTourStep.takeaway}
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3">
-                <div className="flex items-center gap-1.5">
-                  {brief.tourSteps.map((st, idx) => (
-                    <button
-                      key={st.stepNumber}
-                      type="button"
-                      onClick={() => setTourStepIdx(idx)}
-                      aria-label={`Go to step ${st.stepNumber}`}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === tourStepIdx
-                          ? "w-8 bg-[var(--accent)]"
-                          : "w-2.5 bg-white/20 hover:bg-white/40"
-                      }`}
-                    />
-                  ))}
-                </div>
-
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={tourStepIdx === 0}
                     onClick={() => setTourStepIdx((i) => Math.max(0, (i ?? 0) - 1))}
-                    className="btn-instrument px-3.5 text-xs disabled:opacity-40"
+                    className="btn-instrument px-3 py-1 text-xs disabled:opacity-40"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Previous</span>
+                    <span>Prev</span>
                   </button>
                   {tourStepIdx !== null && tourStepIdx < brief.tourSteps.length - 1 ? (
                     <button
                       type="button"
-                      onClick={() => setTourStepIdx((i) => Math.min(brief.tourSteps.length - 1, (i ?? 0) + 1))}
-                      className="btn-primary px-4 py-1.5 text-xs"
+                      onClick={() =>
+                        setTourStepIdx((i) => Math.min(brief.tourSteps.length - 1, (i ?? 0) + 1))
+                      }
+                      className="btn-primary px-4 py-1 text-xs"
                     >
                       <span>Next Step</span>
                       <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -467,13 +526,28 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                   ) : (
                     <Link
                       href={`/learn?symbol=${encodeURIComponent(symbol)}`}
-                      className="btn-primary px-4 py-1.5 text-xs"
+                      className="btn-primary px-4 py-1 text-xs"
                     >
-                      <span>Test Yourself in Quiz</span>
+                      <span>Practice Quiz</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setTourStepIdx(null)}
+                    className="btn-instrument px-2.5 py-1 text-xs"
+                    aria-label="Close guided tour"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
                 </div>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-xs sm:text-sm">
+                <p className="max-w-[78ch] leading-relaxed text-[var(--ink)]/90">
+                  {activeTourStep.body}{" "}
+                  <strong className="text-[var(--accent)]">{activeTourStep.takeaway}</strong>
+                </p>
               </div>
             </div>
           )}
@@ -510,7 +584,9 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                     className="btn-instrument text-xs"
                   >
                     {viewMode === "beginner"
-                      ? "14-Day Risk Cone"
+                      ? snapshot.volatilityCone.volSource === "manual-iv"
+                        ? "14D Implied-Vol Cone"
+                        : "14D Realized-Vol Cone"
                       : snapshot.volatilityCone.volSource === "manual-iv"
                         ? "Implied-Vol Cone"
                         : "Realized-Vol Cone"}
@@ -584,7 +660,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                       >
                         <span
                           className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: g.colorHex }}
+                          style={{ backgroundColor: GUIDE_SWATCH_COLOR[g.id] }}
                           aria-hidden="true"
                         />
                         <span>{g.plainName}</span>
@@ -595,7 +671,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
 
                 <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--line)] pt-4 sm:grid-cols-3">
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/75 p-3">
-                    <div className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--accent)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
                       Right Now on {symbol}
                     </div>
                     <p className="mt-1 text-xs font-medium leading-relaxed text-[var(--ink)]">
@@ -603,7 +679,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                     </p>
                   </div>
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/75 p-3">
-                    <div className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--accent-cyan)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent-cyan)]">
                       How to Read It
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
@@ -611,12 +687,48 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                     </p>
                   </div>
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--well)]/75 p-3">
-                    <div className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--ink)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink)]">
                       Why It Matters
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                       {activeGuide.whyItMatters}
                     </p>
+                  </div>
+                </div>
+              </SpotlightSurface>
+
+              {/* Practice Reading Card balanced cleanly beneath the left explainer in Beginner Mode */}
+              <SpotlightSurface className="glass-panel p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <div>
+                      <h3 className="font-display text-base font-medium text-[var(--ink)]">
+                        Practice Reading This Exact {symbol} Chart
+                      </h3>
+                      <p className="mt-1 max-w-[54ch] text-xs leading-relaxed text-[var(--muted)]">
+                        Lock this live chart into the Jane Street Socratic Quiz, mask the indicator values, and build intuition one question at a time.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/learn?symbol=${encodeURIComponent(symbol)}`}
+                      prefetch={false}
+                      data-magnetic="0.14"
+                      className="btn-primary text-xs"
+                    >
+                      <span>Start Practice Quiz</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      href={`/research?symbol=${encodeURIComponent(symbol)}`}
+                      prefetch={false}
+                      className="btn-instrument text-xs"
+                    >
+                      <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Backtest</span>
+                    </Link>
                   </div>
                 </div>
               </SpotlightSurface>
@@ -637,22 +749,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
 
                   <div className="flex flex-col gap-3">
                     {brief.meters.map((m) => {
-                      const barBg =
-                        m.tone === "positive"
-                          ? "linear-gradient(90deg, #34d399, #38bdf8)"
-                          : m.tone === "negative"
-                            ? "#fb7185"
-                            : m.tone === "caution"
-                              ? "#fbbf24"
-                              : "#38bdf8";
-                      const badgeColor =
-                        m.tone === "positive"
-                          ? "var(--positive)"
-                          : m.tone === "negative"
-                            ? "var(--negative)"
-                            : m.tone === "caution"
-                              ? "var(--caution)"
-                              : "var(--accent-cyan)";
+                      const { barBg, badgeColor } = getMeterVisuals(m.tone);
 
                       return (
                         <SpotlightSurface
@@ -752,44 +849,34 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                   </div>
                 </>
               )}
-
-              {/* Socratic Studio Handoff Card */}
-              <SpotlightSurface className="glass-panel mt-1 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-base font-medium text-[var(--ink)]">
-                      Practice Reading This Exact Chart
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                      Lock this live {symbol} chart into the Socratic Tutor, hide the numbers, and build real intuition one question at a time.
-                    </p>
-                  </div>
-                  <BookOpen className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link
-                    href={`/learn?symbol=${encodeURIComponent(symbol)}`}
-                    prefetch={false}
-                    data-magnetic="0.14"
-                    className="btn-primary flex-1 text-xs"
-                  >
-                    <span>Start Practice Quiz</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    href={`/research?symbol=${encodeURIComponent(symbol)}`}
-                    prefetch={false}
-                    className="btn-instrument text-xs"
-                  >
-                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Backtest</span>
-                  </Link>
-                </div>
-              </SpotlightSurface>
             </div>
           </section>
+          </div>
 
-          {/* 3. Deep-Dive Institutional Quant Deck (Alpha158 · GS-Quant · JPMorgan Cone & Altman) */}
+          {/* 3. Deep-Dive Institutional Quant Deck (collapsed to clean invite in Beginner Mode; expanded in Quant Details Mode) */}
+          {viewMode === "beginner" ? (
+            <section
+              aria-label="Institutional math preview"
+              className="glass-panel mt-8 flex flex-wrap items-center justify-between gap-4 p-5"
+            >
+              <div>
+                <h2 className="font-display text-lg font-medium text-[var(--ink)]">
+                  Want to inspect the raw institutional math behind these gauges?
+                </h2>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Switch to Quant Details for Qlib Alpha158 factors, GS-Quant drawdown &amp; beta tables, JPMorgan volatility cones, straddle breakevens, and Altman Z&apos;&apos; checks.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode("quant")}
+                className="btn-instrument text-xs"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                <span>Open Quant Details</span>
+              </button>
+            </section>
+          ) : (
           <section
             aria-label="Quantitative factor, risk, and scenario deck"
             className="glass-panel mt-10 p-5 sm:p-6"
@@ -813,7 +900,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
               {[
                 { id: "alpha158", label: "Qlib Alpha158 Factors" },
                 { id: "risk", label: "GS-Quant Risk & Beta" },
-                { id: "scenarios", label: "JPMorgan Volatility Cone, Straddle & Altman Z''" },
+                { id: "scenarios", label: "JPMorgan Vol Cone & Z''" },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -921,7 +1008,13 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                         [`Correlation vs ${snapshot.risk.benchmarkSymbol}`, fmtNum(snapshot.risk.correlationVsBenchmark), "How closely this asset moves with its benchmark"],
                         ["Wilder RSI (14)", fmtNum(snapshot.indicators.rsi14.values[lastIdx], 1), "0 to 100 momentum balance"],
                         ["Bollinger %B (20, 2σ)", fmtNum(snapshot.indicators.bollinger20.percentB[lastIdx]), "0 = lower band · 1 = upper band"],
-                        ["Bandwidth Percentile", fmtPct(snapshot.indicators.bollinger20.bandwidthPercentile[lastIdx], false), "How squeezed or wide volatility is vs history"],
+                        [
+                          "Bandwidth Percentile",
+                          snapshot.indicators.bollinger20.bandwidthPercentile[lastIdx] !== null
+                            ? `${Math.round(snapshot.indicators.bollinger20.bandwidthPercentile[lastIdx]!)}th pct`
+                            : "--",
+                          "How squeezed or wide volatility is vs history (0 to 100)",
+                        ],
                         ["MACD Histogram", fmtNum(snapshot.indicators.macd.histogram[lastIdx], 4), "Short-term vs medium-term trend acceleration"],
                         ["ATR (14)", snapshot.indicators.atr14[lastIdx] !== null ? `$${fmtPrice(snapshot.indicators.atr14[lastIdx]!)}` : "--", "Average true daily price swing in dollars"],
                       ].map(([k, v, note]) => (
@@ -1140,6 +1233,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
               )}
             </div>
           </section>
+          )}
         </div>
       </main>
     </div>

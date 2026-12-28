@@ -217,8 +217,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             <button
               type="button"
               onClick={startDiagnostic}
-              data-magnetic="0.18"
-              className="btn-primary text-xs"
+              className={tutor.phase === "idle" ? "btn-instrument text-xs" : "btn-primary text-xs"}
             >
               <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{tutor.phase === "idle" ? "Start 4-Question Diagnostic" : "Restart Diagnostic"}</span>
@@ -357,8 +356,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                   <button
               type="button"
               onClick={startDiagnostic}
-              data-magnetic="0.18"
-              className="btn-primary text-xs"
+              className={tutor.phase === "idle" ? "btn-instrument text-xs" : "btn-primary text-xs"}
             >
                     Begin 4-Question Diagnostic
                   </button>

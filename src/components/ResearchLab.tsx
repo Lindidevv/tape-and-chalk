@@ -234,7 +234,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
             </p>
           </div>
           <Link href={`/?symbol=${encodeURIComponent(symbol)}`} className="btn-instrument text-xs">
-            <span>Return to Operate Chart</span>
+            <span>Return to Studio</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </section>

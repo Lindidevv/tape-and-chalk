@@ -3,9 +3,9 @@
 :root {
   --ground: #05070b;
   --surface: rgba(12, 17, 27, 0.78);
-  --surface-solid: #0c111b;
+  --surface-solid: #0d121c;
   --surface-raised: rgba(20, 29, 45, 0.9);
-  --well: #030509;
+  --well: #030508;
   --ink: #f3f7fb;
   --muted: #94a3b8;
   --line: rgba(226, 240, 255, 0.11);
@@ -14,7 +14,7 @@
   --accent-cyan: #38bdf8;
   --accent-soft: rgba(52, 211, 153, 0.14);
   --cyan-soft: rgba(56, 189, 248, 0.14);
-  --accent-ink: #031711;
+  --accent-ink: #031510;
   --positive: #34d399;
   --positive-soft: rgba(52, 211, 153, 0.15);
   --negative: #fb7185;
@@ -177,13 +177,13 @@ html.motion [data-reveal] {
 }
 
 .glass-pill-nav {
-  background: rgba(8, 12, 20, 0.78);
-  border: 1px solid rgba(226, 240, 255, 0.12);
+  background: rgba(6, 9, 15, 0.95);
+  border: 1px solid rgba(226, 240, 255, 0.13);
   box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.48),
+    0 14px 36px rgba(0, 0, 0, 0.58),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 /* React Bits SpotlightSurface: luminous emerald-cyan radial pointer illumination */

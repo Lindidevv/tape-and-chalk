@@ -132,10 +132,12 @@ export function TapeFibresCanvas({
           ctx.fill();
         }
 
-        // 58 luminous emerald -> ice-cyan strands sweeping from right edge into a ragged bead wall
-        const pConverge = smoothstep(0.06, 0.42, heroProg);
+        // 58 luminous emerald -> ice-cyan strands sweeping through 3 scroll beats:
+        // Beat 1: Raw Noise Fan -> Beat 2: Signal Separation -> Beat 3: Risk Horizon Cone
+        const pSignal = smoothstep(0.06, 0.34, heroProg);
+        const pHorizon = smoothstep(0.36, 0.72, heroProg);
         const midY = H * (W < 640 ? 0.34 : 0.48);
-        const wallX = lerp(0.58, 0.46, pConverge);
+        const wallX = lerp(0.58, 0.46, pSignal);
 
         for (const s of seeds) {
           const absN = Math.abs(s.norm);
@@ -154,23 +156,32 @@ export function TapeFibresCanvas({
             const x = u * W;
             const fromRight = 1 - u;
 
-            // Flowing trumpet fan sweeping left from right origin
+            // Beat 1: Raw Noise trumpet fan sweeping left from right origin
             const fanSpread = Math.pow(fromRight, 0.92) * s.norm * (H * (W < 640 ? 0.32 : 0.46));
             const droop = Math.pow(fromRight, 2.2) * (H * 0.08);
             const wave =
               Math.sin(u * s.freq * 2.8 - t * s.speed + s.phase) *
               (15 * (1 - absN * 0.35)) *
-              (1 - pConverge * 0.45);
+              (1 - pSignal * 0.5);
             const yFan = midY + fanSpread + droop + wave;
 
-            // Converged clean upward signal trajectory as user scrolls toward live chart
+            // Beat 2: Signal Separation (tight linear trend spine)
             const ySignal =
               midY +
-              (0.45 - u) * (H * 0.22) +
-              s.norm * (H * 0.14) * Math.sqrt(Math.max(0.05, u)) +
-              Math.sin(u * 5.2 - t * 0.9 + s.phase) * 4;
+              (0.48 - u) * (H * 0.22) +
+              s.norm * (H * 0.075) +
+              Math.sin(u * 5.2 - t * 0.9 + s.phase) * 3.5;
 
-            const y = lerp(yFan, ySignal, pConverge);
+            // Beat 3: Risk Horizon (sqrt(t) dispersion cone opening rightward)
+            const coneU = Math.max(0, (u - 0.14) / 0.86);
+            const yHorizon =
+              midY -
+              coneU * (H * 0.12) +
+              Math.sqrt(coneU) * s.norm * (H * 0.36) +
+              Math.sin(u * 6.0 - t * 0.75 + s.phase) * 2.5;
+
+            let y = lerp(yFan, ySignal, pSignal);
+            y = lerp(y, yHorizon, pHorizon);
             if (k === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
 
@@ -371,18 +382,17 @@ export function TapeFibresCanvas({
       ctx.fillText(pctText, W - tw - 18, 26);
     };
 
+    if (reduced) {
+      // Static poster frame under prefers-reduced-motion (never morphs on scroll)
+      draw(0, 0);
+      return;
+    }
+
     const unsubScroll = onScroll((s) => {
       targetProg = s.progress;
-      if (reduced) draw(0, targetProg);
     });
 
     draw(0, targetProg);
-
-    if (reduced) {
-      return () => {
-        unsubScroll();
-      };
-    }
 
     const io = new IntersectionObserver(
       (entries) => {

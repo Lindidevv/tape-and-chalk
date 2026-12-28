@@ -67,11 +67,21 @@ test("Seam 8: translates a clean uptrend into bullish plain-English verdict, 4 b
     assert.ok(m.whyItMatters.length > 15, `Meter ${m.id} needs 'why it matters'`);
   }
 
-  // Interactive chart-line explainers cover all visible overlays + sub-panes
+  // Interactive chart-line explainers cover all 6 visible overlays + sub-panes (including SMA 20/50)
   const lineIds = brief.chartGuides.map((g) => g.id);
-  for (const required of ["candles", "bollinger", "trend", "cone", "rsi"] as const) {
+  for (const required of ["candles", "averages", "bollinger", "trend", "cone", "rsi"] as const) {
     assert.ok(lineIds.includes(required), `Missing chart line explainer for ${required}`);
   }
+  const bbGuide = brief.chartGuides.find((g) => g.id === "bollinger");
+  assert.ok(bbGuide, "Must include Bollinger guide");
+  const pctMatch = bbGuide.liveReadout.match(/(\d+)th percentile/);
+  if (pctMatch) {
+    const pctVal = Number(pctMatch[1]);
+    assert.ok(pctVal >= 0 && pctVal <= 100, `Bandwidth percentile must be 0..100, got ${pctVal}`);
+  }
+  // Realized-Vol cone default label when no manual IV provided
+  const coneGuide = brief.chartGuides.find((g) => g.id === "cone");
+  assert.ok(coneGuide?.plainName.includes("Realized-Vol"), "Default cone should explicitly state Realized-Vol");
   for (const g of brief.chartGuides) {
     assert.ok(g.plainName.length > 3);
     assert.ok(g.howToRead.length > 20);

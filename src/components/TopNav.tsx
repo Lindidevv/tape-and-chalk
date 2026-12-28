@@ -45,11 +45,11 @@ export function TopNav({
       ? { label: "LIVE", color: "var(--positive)", bg: "var(--positive-soft)" }
       : source.mode === "cached"
         ? { label: "CACHED", color: "var(--accent-cyan)", bg: "var(--cyan-soft)" }
-        : { label: "DEMO", color: "var(--muted)", bg: "rgba(148,163,184,0.14)" }
+        : { label: "FIXTURE", color: "var(--muted)", bg: "rgba(148,163,184,0.14)" }
     : null;
 
   return (
-    <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
+    <header className="sticky top-0 z-40 bg-gradient-to-b from-[#05070b] via-[#05070b]/95 to-transparent px-3 pt-3 pb-2 sm:px-5">
       <div className="glass-pill-nav mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl px-4 py-2.5 sm:rounded-full sm:px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link

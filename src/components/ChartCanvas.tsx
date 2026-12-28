@@ -104,7 +104,7 @@ export function ChartCanvas({
     const xOf = (barIdx: number) => padL + (barIdx - windowStart + 0.5) * colW;
 
     // Background well
-    ctx.fillStyle = "#030509";
+    ctx.fillStyle = "#030508";
     ctx.fillRect(0, 0, W, H);
 
     // Compute Y bounds for main price pane
@@ -576,7 +576,7 @@ export function ChartCanvas({
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--well)] shadow-[0_16px_44px_rgba(0,0,0,0.45)]">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--well)] shadow-[0_16px_44px_rgba(0,0,0,0.45)]">
       {/* Crosshair OHLCV Telemetry Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-solid)] px-3.5 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-3 font-mono-num">
