@@ -1,0 +1,33 @@
+{
+  "name": "tape-and-chalk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stock & crypto quantitative technical analysis bot and Jane Street Socratic learning workbench synthesizing Qlib, GS-Quant, JPMorgan Python Training, and Socratic Tutor.",
+  "scripts": {
+    "dev": "next dev -p 3038",
+    "build": "next build",
+    "start": "next start -p 4410",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "oracle": "python oracle/generate_golden.py",
+    "bot": "node --import tsx cli/bot.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "gsap": "^3.13.0",
+    "lenis": "^1.3.1",
+    "lucide-react": "^0.511.0",
+    "next": "16.2.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

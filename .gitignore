@@ -1,0 +1,6 @@
+node_modules/
+.next/
+.shots/
+*.log
+.DS_Store
+__pycache__/
