@@ -240,7 +240,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             />
 
             {/* Jane Street ASCII Skill Map + Subskill Focus Grid */}
-            <section aria-label="Quant skill mastery map" className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-4">
+            <section aria-label="Quant skill mastery map" className="glass-panel p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-medium text-[var(--ink)]">
                   Skill Map (Levels 0 to 5)
@@ -259,7 +259,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                 {SKILL_DEFINITIONS.map((def) => {
                   const prog = tutor.skills[def.id];
                   return (
-                    <div key={def.id} className="rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-2.5">
+                    <div key={def.id} className="rounded-xl border border-[var(--line)] bg-[var(--well)] p-3">
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-medium text-[var(--ink)]">{def.label}</span>
                         <span className="font-mono-num text-[11px] text-[var(--accent)]">{prog.level}/5</span>
@@ -276,7 +276,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
               </div>
 
               {showAsciiMap && (
-                <pre className="mt-3 hidden overflow-x-auto rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-3 font-mono-num text-[11.5px] leading-[1.6] text-[var(--ink)] md:block">
+                <pre className="mt-3 hidden overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--well)] p-3.5 font-mono-num text-[11.5px] leading-[1.6] text-[var(--ink)] md:block">
                   {asciiMap}
                 </pre>
               )}
@@ -307,7 +307,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
           {/* Right 5 Cols: Socratic Chalk Dialogue */}
           <aside aria-label="Socratic tutor dialogue" className="flex flex-col gap-4 lg:col-span-5">
             {/* Dialogue History */}
-            <div className="flex flex-col gap-2.5 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-4">
+            <div className="glass-panel flex flex-col gap-2.5 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
                 <span className="font-mono-num text-xs uppercase tracking-[0.06em] text-[var(--accent)]">
                   Phase: {tutor.phase}
@@ -321,7 +321,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                 {recentMessages.map((msg) => (
                   <div
                     key={msg.id}
-                    className={`rounded-[3px] border p-3 text-sm ${
+                    className={`rounded-xl border p-3.5 text-sm ${
                       msg.role === "learner"
                         ? "border-[var(--line)] bg-[var(--well)] text-[var(--muted)]"
                         : msg.kind === "probe" || msg.kind === "devils-advocate"
@@ -346,7 +346,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
 
             {/* Active Prompt Interaction */}
             {tutor.phase === "idle" && (
-              <div className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-5">
+              <div className="glass-panel p-5">
                 <h2 className="font-display text-xl font-medium text-[var(--ink)]">
                   Ready for Diagnostic Placement?
                 </h2>
@@ -376,7 +376,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             {tutor.awaitingDevilsAdvocate && activeQ && (
               <form
                 onSubmit={submitDefense}
-                className="rounded-[3px] border border-[var(--accent)] bg-[var(--surface)] p-4"
+                className="glass-panel border-[var(--accent)]/55 p-5"
               >
                 <div className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--accent)]">
                   Devil&apos;s Advocate Defense
@@ -393,7 +393,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                   value={defenseText}
                   onChange={(e) => setDefenseText(e.target.value)}
                   placeholder="Defend your reasoning in 1 to 2 crisp sentences..."
-                  className="mt-3 w-full rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+                  className="mt-3 w-full rounded-xl border border-[var(--line)] bg-[var(--well)] p-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
                 />
                 <button type="submit" className="btn-primary mt-3 w-full text-xs">
                   Submit Defense
@@ -404,7 +404,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             {!tutor.awaitingDevilsAdvocate && activeQ && (
               <form
                 onSubmit={submitAnswer}
-                className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-4"
+                className="glass-panel p-5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--accent)]">
@@ -429,7 +429,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                     return (
                       <label
                         key={opt.id}
-                        className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border p-3 text-sm transition-colors ${
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3.5 text-sm transition-colors ${
                           checked
                             ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
                             : "border-[var(--line)] bg-[var(--well)] text-[var(--ink)]/90 hover:border-[var(--line-strong)]"
@@ -458,7 +458,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                   value={reasoning}
                   onChange={(e) => setReasoning(e.target.value)}
                   placeholder="Why does the chart evidence support this?"
-                  className="mt-1 w-full rounded-[2px] border border-[var(--line)] bg-[var(--well)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+                  className="mt-1 w-full rounded-xl border border-[var(--line)] bg-[var(--well)] px-3.5 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
                 />
 
                 <button
@@ -473,7 +473,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             )}
 
             {/* Jane Street Session Commands */}
-            <div className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-3.5">
+            <div className="glass-panel p-4">
               <div className="mb-2 font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
                 Tutor Commands
               </div>
@@ -518,7 +518,7 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                     value={resumeInput}
                     onChange={(e) => setResumeInput(e.target.value)}
                     placeholder="Paste TAPE_CHALK_STATE::... block"
-                    className="flex-1 rounded-[2px] border border-[var(--line)] bg-[var(--well)] px-2.5 py-1.5 font-mono-num text-xs text-[var(--ink)]"
+                    className="flex-1 rounded-full border border-[var(--line)] bg-[var(--well)] px-3.5 py-1.5 font-mono-num text-xs text-[var(--ink)]"
                   />
                   <button type="submit" className="btn-primary px-3 text-xs">
                     Restore

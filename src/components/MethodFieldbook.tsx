@@ -72,8 +72,8 @@ export function MethodFieldbook() {
           aria-label="Scroll-driven quantitative architecture visualization"
           className="mt-8"
         >
-          <div className="sticky top-[56px] z-20 bg-[var(--ground)] pt-3 pb-2">
-            <div className="overflow-hidden rounded-[3px] border border-[var(--line)] bg-[var(--well)] shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
+          <div className="sticky top-[66px] z-20 bg-[var(--ground)] pt-3 pb-2">
+            <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--well)] shadow-[0_18px_50px_rgba(0,0,0,0.48)]">
               <TapeFibresCanvas mode="cinematic" height={280} />
             </div>
           </div>
@@ -86,7 +86,7 @@ export function MethodFieldbook() {
             >
               What We Adopted and What We Repaired
             </h2>
-            <div className="divide-y divide-[var(--line)] rounded-[3px] border border-[var(--line)] bg-[var(--surface)]">
+            <div className="glass-panel divide-y divide-[var(--line)] overflow-hidden">
               {REPO_CHAPTERS.map((ch) => (
                 <SpotlightSurface key={ch.repo}>
                   <article
@@ -122,7 +122,7 @@ export function MethodFieldbook() {
           <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-[var(--ink)]">
             Calculation Contract &amp; Upstream Audit Log
           </h2>
-          <div className="mt-4 overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface)]">
+          <div className="glass-panel mt-4 overflow-x-auto">
             <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] bg-[var(--well)] font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
@@ -143,7 +143,7 @@ export function MethodFieldbook() {
         </section>
 
         {/* CLI Bot Reference */}
-        <SpotlightSurface className="mt-12 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <SpotlightSurface className="glass-panel mt-12 p-6">
           <section aria-label="Command line bot usage" data-reveal="up">
             <div className="flex items-center gap-2 text-[var(--accent)]">
               <Terminal className="h-4 w-4" aria-hidden="true" />
@@ -154,7 +154,7 @@ export function MethodFieldbook() {
             <p className="mt-2 max-w-[68ch] text-sm text-[var(--muted)]">
               The CLI bot shares the exact TypeScript engine and Socratic state machine as this web workbench.
             </p>
-            <pre className="mt-4 overflow-x-auto rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-4 font-mono-num text-xs leading-relaxed text-[var(--ink)]">
+            <pre className="mt-4 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--well)] p-4 font-mono-num text-xs leading-relaxed text-[var(--ink)]">
 {`# Full live technical dossier for crypto (Binance) or stocks (Yahoo)
 npm run bot -- BTC-USD
 npm run bot -- NVDA

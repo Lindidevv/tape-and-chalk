@@ -1,82 +1,43 @@
-# TAPE & CHALK — Design System (`DESIGN.md`)
+# DESIGN.md — Tape & Chalk 2.0 (Luminous Emerald & Ice-Cyan Kinetic Studio)
+
+> Replacement visual world per `/impeccable` ("Redesign replaces; never split the difference into polish on the discarded look"), `/awwwards`, `/cinematic-scroll-websites`, `/motionsites-web-builder`, and `/react-bits`.
 
 ## Concept Card
+- **Idea:** Markets feel like static noise until light splits them into trend, momentum, and risk — a living obsidian-glass trading studio that translates institutional math into crystal-clear visual intuition.
+- **Metaphor:** Optical prism & glass instrument bay (inspired by Linear, Stripe, Framer, and Ambrel's luminous light-fibre choreography).
+- **Signature:** A full-bleed emerald-and-cyan scroll-choreographed light-fibre stage on `/` that sweeps through three dramatic visual beats (Raw Noise → Signal Separation → Risk Horizon) and unfolds into a floating 3D-tilted dark-glass live chart studio, paired with interactive on-chart plain-English explainer pills and a 4-Step Guided Chart Tour.
+- **Emotion:** Modern, alive, crystal-clear, welcoming to a beginner, unmistakably high-craft within the first 2 seconds.
+- **Motion verb:** *Glide and illuminate* (`cubic-bezier(0.16, 1, 0.3, 1)` / GSAP `expo.out`).
+- **Screenshot:** Full-bleed dark-glass opening with luminous emerald/cyan light strands sweeping behind crisp Space Grotesk display typography, scrolling seamlessly into the glowing candlestick & volatility-cone chart framed by plain-English visual gauges.
 
-```text
-Idea:        The market is the ticker tape; understanding is the chalkboard proof.
-             Every technical claim links directly to the candles and formulas behind it,
-             and in Socratic mode the numbers mask into chalk blanks until you prove your reasoning.
-Metaphor:    Institutional quantitative research desk paired with a Jane Street Socratic blackboard.
-Signature:   Claim-to-Evidence Highlighting (hovering/focusing any analytical sentence illuminates
-             the exact candle range, regression window, and formula on the live chart) + Masked Socratic Replay.
-Emotion:     Intellectual seriousness, precision, and calm focus — zero crypto-casino noise.
-Motion verb: "Tick and settle" — instrument-grade deceleration (cubic-bezier(0.16, 1, 0.3, 1)),
-             hairline rules drawing into place, zero bouncy gimmicks.
-Screenshot:  The Operate Workbench: dominant obsidian-slate candlestick chart with copper regression
-             channel & volatility cone on the left, structured Market Reading with active Claim-to-Evidence
-             band highlighting on the right.
-```
-
-### Genericness Test & Rejections
-- Rejected: purple-blue AI gradients, acid-green-on-black crypto-bro neon, glassmorphic floating blobs, uniform 3-card SaaS icon grids, decorative eyebrows above every heading, Inter/Fraunces/Instrument Serif reflex pairing, scroll-jacking on the trading workbench.
-- Committed: Warm obsidian-ink desk (`#0C0F14`) + warm chalk parchment ink (`#F1EDE4`) + Drafting Copper-Amber accent (`#E59A3C`) + optical-size editorial serif (**Newsreader**) paired with **Schibsted Grotesk** and **JetBrains Mono** (strictly for numerical telemetry & ASCII skill maps).
-
-## Palette Tokens
-
-| Role | Token | Hex / Value | Contrast / Usage |
-|---|---|---|---|
-| Ground | `--ground` | `#0C0F14` | Primary canvas (ambient trading desk) |
-| Surface | `--surface` | `#131820` | Elevated rails, panels, controls |
-| Well | `--well` | `#080A0E` | Chart well, code/formula insets, ASCII map |
-| Ink | `--ink` | `#F1EDE4` | Warm chalk parchment primary text (>14:1 on ground) |
-| Muted | `--muted` | `#96A1AF` | Secondary labels & metadata (~6.5:1 on ground, AA+) |
-| Line | `--line` | `rgba(241, 237, 228, 0.12)` | Precision 1px structural rules |
-| Accent | `--accent` | `#E59A3C` | Drafting Copper-Amber — active focus, chalk highlight, primary CTA (8.4:1 on ground) |
-| Positive | `--positive` | `#34C38F` | Muted Verdigris Teal — always paired with `+` or `▲` |
-| Negative | `--negative` | `#E45D52` | Muted Vermilion — always paired with `−` or `▼` |
-| Curtain | `--curtain` | `#07090C` | Transition backdrop |
-
-## Typography System
-
-- **Display / Editorial (`--f-display`)**: `Newsreader` (Google Fonts via `next/font/google`, weights 400, 500, 600, italic) — headlines, market theorem statements, Method essays. Tracking `-0.03em` at display scale, leading `0.98–1.08`.
-- **UI & Reading Sans (`--f-sans`)**: `Schibsted Grotesk` (weights 400, 500, 600, 700) — controls, navigation, structured claims, Socratic questions. Body `16px`, leading `1.55`, max measure `65ch`.
-- **Data / Telemetry Mono (`--f-mono`)**: `JetBrains Mono` (weights 400, 500, 600) — prices, percentages, Alpha158 values, formulas, ASCII skill bars. Always `font-variant-numeric: tabular-nums`.
-
-## Grid, Rhythm & Surface Wireframes
-
-### 1. Operate Workbench (`/`) — Mode: Operate
-```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ TAPE & CHALK    Operate   Learn   Research   Method     [BTC-USD ▾] [1D] LIVE│
-├──────────────────────────────────────────────────────────────────────────────┤
-│ Bitcoin · BTC-USD     $49,345.75  ▲ +2.14%   Regime: Persistent Uptrend      │
-├─────────────────────────────────────────────────┬────────────────────────────┤
-│                                                 │ MARKET READING             │
-│  [Chart: Candles + EMA 20/50 + BB + Reg Channel]│ ● Observation (hover->bars)│
-│  [Overlay toggles: BB | Reg | Cone | Mask]      │ ● Meaning & Context        │
-│                                                 │ ● Supporting Evidence      │
-│─────────────────────────────────────────────────│ ● Counter-Evidence         │
-│  [Sub-pane: Volume | Wilder RSI(14) | MACD]     │ ● Invalidation Trigger     │
-│                                                 │ [Drill This Setup →]       │
-├─────────────────────────────────────────────────┴────────────────────────────┤
-│ [Alpha158 Factor Matrix]  [GS-Quant Risk & Vol]  [JPM Vol Cone & Altman Z''] │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
-### 2. Socratic Learning Studio (`/learn`) — Mode: Operate + Learn
-- Left 60%: Frozen-snapshot Chart Canvas with **Indicator Masking** (hides RSI/RSQR/BB values while a question is live) and **Candle Replay** toggle (hides trailing 10 bars so user predicts before revealing).
-- Right 40%: Jane Street Socratic Terminal — Live ASCII 0–5 Skill Map (`████████░░ 4/5`), ONE active question bound to frozen snapshot, answer choices + reasoning input, strict Socratic feedback (narrowing probe / devil's advocate / 2-3 fail reveal), and command strip (`show progress`, `harder`, `easier`, `just tell me`, `save state`, `resume from`).
-
-### 3. Research Lab (`/research`) — Mode: Operate + Read
-- Top control strip: Strategy selector (4 preregistered rules), fee/slippage bps sliders, `Product` (compounded) vs `Sum` (Qlib arithmetic) toggle.
-- Left: Compounded Equity Curve vs Buy-and-Hold + Underwater Drawdown chart.
-- Right: Out-of-sample Walk-Forward fold table, Time-Series IC / Rank IC with `N_eff` sample-size disclosure, trade ledger.
-
-### 4. Method Fieldbook (`/method`) — Mode: Experience + Read
-- Editorial scrollytelling synthesis of all 4 repos (`microsoft/qlib`, `goldmansachs/gs-quant`, `jpmorganchase/python-training`, `janestreet/socratic-tutor`), featuring an Ambrel-inspired interactive generative canvas showing regression linearity ($R^2$), volatility cone dispersion, and Wilder smoothing responding continuously to scroll progress (paused off-screen, static fallback under `prefers-reduced-motion`).
-
-## Motion & Interaction Contract
-- **Primary targets** (buttons, nav links, ticker pills, reading claims): answer in the *"tick and settle"* verb — sliding text/indicator underlines, directional arrow translation, full-surface copper fill flood on primary CTAs, and live canvas highlight band on claim hover/focus.
-- **Idle state**: Subtle living telemetry pulse on the data-source indicator and slow drift on the Method generative volatility-strand canvas (paused off-screen, completely stopped under `prefers-reduced-motion`).
-- **Reduced motion**: Native scroll, static editorial canvas frame, zero animations, 100% content visible immediately.
-- **Accessibility**: Single `<h1>` per route, skip link first in tab order, visible copper focus ring (`2px solid #E59A3C`), AA+ contrast everywhere, 44px touch targets on mobile (`390px`), tabular figures, explicit sign + glyph (`▲`/`▼`) on every directional metric.
+## Art Direction & Tokens
+- **Palette (Deep Obsidian Glass + Luminous Emerald & Ice-Cyan):**
+  - `--ground`: `#05070b` (pitch-deep obsidian stage)
+  - `--surface`: `rgba(13, 18, 28, 0.78)` (translucent dark-glass cards, `backdrop-filter: blur(18px)`)
+  - `--surface-solid`: `#0d121c` (high-legibility opaque fallback)
+  - `--surface-raised`: `rgba(21, 30, 46, 0.88)` (elevated glass hover/active layer)
+  - `--well`: `#030508` (recessed chart & code canvas)
+  - `--ink`: `#f3f7fb` (crisp high-contrast primary ink)
+  - `--muted`: `#94a3b8` (cool slate secondary ink, >= 4.8:1 AA on `#0d121c`)
+  - `--line`: `rgba(226, 240, 255, 0.10)` (razor-thin glass hairline)
+  - `--line-strong`: `rgba(226, 240, 255, 0.22)` (active glass edge)
+  - `--accent`: `#34d399` (luminous emerald primary signal)
+  - `--accent-cyan`: `#38bdf8` (ice-cyan secondary kinetic light / trend & focus beam)
+  - `--accent-ink`: `#031510` (dark ink on solid emerald primary pills)
+  - `--positive`: `#34d399` (bullish / healthy emerald)
+  - `--negative`: `#fb7185` (bearish / alert rose-coral)
+  - `--caution`: `#fbbf24` (neutral / volatility caution amber)
+  - `--curtain`: `#030508` (page transition obsidian iris)
+- **Typography:**
+  - Display: `Space Grotesk` (400, 500, 600; fluid `clamp(2.5rem, 6vw, 5.25rem)` hero, tracking `-0.04em`, line-height `0.98`)
+  - Body & UI: `Plus Jakarta Sans` (400, 500, 600; 16px base, `1.55` leading, `65ch` measure)
+  - Numeric / Telemetry: `JetBrains Mono` (`tabular-nums` strictly on prices, percentages, formulas, and dates)
+- **Shape & Material:**
+  - Floating glass panels: `16px` radius (`rounded-2xl`) with hairline `1px` specular top-edge border and subtle ambient shadow (`0 18px 50px rgba(0, 0, 0, 0.45)`).
+  - Primary interactive actions & mode switches: `9999px` full pill radius (`rounded-full`).
+  - Inner data wells & chart frames: `12px` radius (`rounded-xl`).
+- **Motion Language:**
+  - Single clock: GSAP ticker drives Lenis smooth scroll, ScrollTrigger reveals, Ambrel luminous light-fibre canvas, and React Bits `CountUp` / `DecryptedText`.
+  - Page transition: Luminous emerald-cyan optical beam + obsidian curtain wipe (`0.45s` leave / `0.52s` enter; `0.14s` fade under `prefers-reduced-motion`).
+  - Primary hover states: Pill buttons lift (`translateY(-2px)`), illuminate border/glow, and slide arrows (`translateX(3px)`). Cards respond via React Bits `SpotlightCard` radial emerald/cyan cursor glow.
+  - Reduced motion: Zero smooth scroll, static poster frame on fibre canvases, immediate visibility for all `BlurText` / `data-reveal` elements.

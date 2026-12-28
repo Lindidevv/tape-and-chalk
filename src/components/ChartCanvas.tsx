@@ -104,7 +104,7 @@ export function ChartCanvas({
     const xOf = (barIdx: number) => padL + (barIdx - windowStart + 0.5) * colW;
 
     // Background well
-    ctx.fillStyle = "#080a0e";
+    ctx.fillStyle = "#030509";
     ctx.fillRect(0, 0, W, H);
 
     // Compute Y bounds for main price pane
@@ -166,18 +166,18 @@ export function ChartCanvas({
       if (e >= s) {
         const x1 = xOf(s) - colW * 0.5;
         const x2 = xOf(e) + colW * 0.5;
-        ctx.fillStyle = "rgba(229, 154, 60, 0.11)";
+        ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
         ctx.fillRect(x1, padT, Math.max(4, x2 - x1), mainH - padT);
-        ctx.strokeStyle = "rgba(229, 154, 60, 0.55)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.62)";
         ctx.lineWidth = 1;
         ctx.strokeRect(x1 + 0.5, padT + 0.5, Math.max(4, x2 - x1) - 1, mainH - padT - 1);
 
         // Top bracket caption (clamped cleanly inside right plot boundary)
-        ctx.fillStyle = "#e59a3c";
+        ctx.fillStyle = "#38bdf8";
         ctx.font = "600 10px 'JetBrains Mono', monospace";
         const label = activeClaim
           ? `EVIDENCE · ${activeClaim.metricLabel.toUpperCase()}`
-          : "SOCRATIC FOCUS";
+          : "CHART FOCUS";
         const labelW = ctx.measureText(label).width;
         const labelX = Math.max(padL + 6, Math.min(x1 + 6, W - padR - labelW - 6));
         ctx.fillText(label, labelX, padT + 12);
@@ -207,15 +207,15 @@ export function ChartCanvas({
       ctx.closePath();
       ctx.fillStyle =
         effectiveHighlight?.overlayFocus === "bollinger"
-          ? "rgba(229, 154, 60, 0.14)"
-          : "rgba(152, 164, 179, 0.07)";
+          ? "rgba(56, 189, 248, 0.16)"
+          : "rgba(148, 163, 184, 0.08)";
       ctx.fill();
 
       // Upper & Lower hairlines
       ctx.strokeStyle =
         effectiveHighlight?.overlayFocus === "bollinger"
-          ? "rgba(229, 154, 60, 0.72)"
-          : "rgba(152, 164, 179, 0.28)";
+          ? "rgba(56, 189, 248, 0.78)"
+          : "rgba(148, 163, 184, 0.34)";
       ctx.lineWidth = 1;
       for (const arr of [bb.upper, bb.lower]) {
         ctx.beginPath();
@@ -253,8 +253,8 @@ export function ChartCanvas({
         }
         ctx.stroke();
       };
-      drawLine(snapshot.indicators.sma20, "rgba(229, 154, 60, 0.75)", 1.3);
-      drawLine(snapshot.indicators.sma50, "rgba(125, 167, 217, 0.55)", 1.15);
+      drawLine(snapshot.indicators.sma20, "rgba(52, 211, 153, 0.78)", 1.35);
+      drawLine(snapshot.indicators.sma50, "rgba(148, 163, 184, 0.52)", 1.15);
     }
 
     // 20-bar OLS Regression Line (Qlib BETA/RSQR/RESI visual proof!)
@@ -268,8 +268,8 @@ export function ChartCanvas({
         const yEnd = intercept + slope * 19;
         ctx.save();
         ctx.strokeStyle =
-          effectiveHighlight?.overlayFocus === "regression" ? "#e59a3c" : "rgba(241, 237, 228, 0.65)";
-        ctx.lineWidth = effectiveHighlight?.overlayFocus === "regression" ? 2.2 : 1.4;
+          effectiveHighlight?.overlayFocus === "regression" ? "#38bdf8" : "rgba(56, 189, 248, 0.78)";
+        ctx.lineWidth = effectiveHighlight?.overlayFocus === "regression" ? 2.4 : 1.6;
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
         ctx.moveTo(xOf(startI), yOf(yStart));
@@ -295,8 +295,8 @@ export function ChartCanvas({
       ctx.closePath();
       ctx.fillStyle =
         effectiveHighlight?.overlayFocus === "cone"
-          ? "rgba(229, 154, 60, 0.22)"
-          : "rgba(229, 154, 60, 0.09)";
+          ? "rgba(52, 211, 153, 0.24)"
+          : "rgba(52, 211, 153, 0.1)";
       ctx.fill();
 
       // Inner P25-P75 band
@@ -305,7 +305,7 @@ export function ChartCanvas({
       ctx.lineTo(xEnd, yOf(h14.quantiles.p75));
       ctx.lineTo(xEnd, yOf(h14.quantiles.p25));
       ctx.closePath();
-      ctx.fillStyle = "rgba(229, 154, 60, 0.12)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.13)";
       ctx.fill();
 
       // Seeded Monte Carlo subtle trace lines
@@ -323,7 +323,7 @@ export function ChartCanvas({
       }
 
       // P95 / P05 outline labels
-      ctx.strokeStyle = "rgba(229, 154, 60, 0.55)";
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.65)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -339,7 +339,7 @@ export function ChartCanvas({
       const b = snapshot.bars[i];
       const cx = xOf(i);
       const isUp = b.close >= b.open;
-      const color = isUp ? "#34c38f" : "#e45d52";
+      const color = isUp ? "#34d399" : "#fb7185";
 
       // Wick
       ctx.strokeStyle = color;
@@ -361,7 +361,7 @@ export function ChartCanvas({
     if (effectiveHighlight?.priceLevel && !maskIndicators) {
       const ly = Math.round(yOf(effectiveHighlight.priceLevel)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = "#e45d52";
+      ctx.strokeStyle = "#fb7185";
       ctx.lineWidth = 1.3;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
@@ -369,9 +369,9 @@ export function ChartCanvas({
       ctx.lineTo(W - padR, ly);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = "#e45d52";
+      ctx.fillStyle = "#fb7185";
       ctx.fillRect(W - padR + 2, ly - 9, padR - 4, 18);
-      ctx.fillStyle = "#080a0e";
+      ctx.fillStyle = "#030509";
       ctx.font = "600 10px 'JetBrains Mono', monospace";
       ctx.fillText(fmtPrice(effectiveHighlight.priceLevel), W - padR + 6, ly + 3);
     }
@@ -380,19 +380,19 @@ export function ChartCanvas({
     if (replayHideCount > 0 && revealedBars < totalBars) {
       const curtainX = xOf(revealedBars) - colW * 0.5;
       const curtainW = W - padR - curtainX;
-      ctx.fillStyle = "rgba(19, 24, 32, 0.92)";
+      ctx.fillStyle = "rgba(12, 17, 27, 0.92)";
       ctx.fillRect(curtainX, padT, curtainW, H - padT - 26);
-      ctx.strokeStyle = "rgba(229, 154, 60, 0.55)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(curtainX, padT);
       ctx.lineTo(curtainX, H - 26);
       ctx.stroke();
-      ctx.fillStyle = "#e59a3c";
+      ctx.fillStyle = "#38bdf8";
       ctx.font = "600 11px 'JetBrains Mono', monospace";
       ctx.fillText("FUTURE MASKED", curtainX + 10, padT + 26);
-      ctx.fillStyle = "#98a4b3";
-      ctx.font = "11px 'Schibsted Grotesk', sans-serif";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
       ctx.fillText(`${replayHideCount} bars hidden`, curtainX + 10, padT + 44);
     }
 
@@ -427,7 +427,7 @@ export function ChartCanvas({
         ctx.fillText(String(lvl), W - padR + 8, y + 3);
       }
       ctx.setLineDash([]);
-      ctx.strokeStyle = "#e59a3c";
+      ctx.strokeStyle = "#fbbf24";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       let st = false;
@@ -467,7 +467,7 @@ export function ChartCanvas({
         if (h === null) continue;
         const y0 = yM(0);
         const yh = yM(h);
-        ctx.fillStyle = h >= 0 ? "rgba(52, 195, 143, 0.55)" : "rgba(228, 93, 82, 0.55)";
+        ctx.fillStyle = h >= 0 ? "rgba(52, 211, 153, 0.6)" : "rgba(251, 113, 133, 0.6)";
         ctx.fillRect(xOf(i) - bodyW / 2, Math.min(y0, yh), bodyW, Math.max(1, Math.abs(yh - y0)));
       }
       ctx.fillStyle = "#98a4b3";
@@ -481,7 +481,7 @@ export function ChartCanvas({
       for (let i = windowStart; i < revealedBars; i++) {
         const b = snapshot.bars[i];
         const vh = (b.volume / maxV) * (subH - 14);
-        ctx.fillStyle = b.close >= b.open ? "rgba(52, 195, 143, 0.45)" : "rgba(228, 93, 82, 0.45)";
+        ctx.fillStyle = b.close >= b.open ? "rgba(52, 211, 153, 0.48)" : "rgba(251, 113, 133, 0.48)";
         ctx.fillRect(xOf(i) - bodyW / 2, subTop + subH - vh, bodyW, vh);
       }
       ctx.fillStyle = "#98a4b3";
@@ -497,9 +497,9 @@ export function ChartCanvas({
       }
       ctx.lineTo(xOf(revealedBars - 1), subTop + 8);
       ctx.closePath();
-      ctx.fillStyle = "rgba(228, 93, 82, 0.2)";
+      ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
       ctx.fill();
-      ctx.strokeStyle = "#e45d52";
+      ctx.strokeStyle = "#fb7185";
       ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.fillStyle = "#98a4b3";
@@ -576,9 +576,9 @@ export function ChartCanvas({
   }
 
   return (
-    <div className="flex flex-col border border-[var(--line)] bg-[var(--well)] rounded-[3px] overflow-hidden">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--well)] shadow-[0_16px_44px_rgba(0,0,0,0.45)]">
       {/* Crosshair OHLCV Telemetry Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-solid)] px-3.5 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-3 font-mono-num">
           <span className="text-[var(--muted)]">{bar ? fmtDate(bar.timestamp) : "--"}</span>
           {bar && (
@@ -616,7 +616,7 @@ export function ChartCanvas({
               type="button"
               onClick={() => setVisibleCount(cnt)}
               data-active={visibleCount === cnt ? "true" : "false"}
-              className="min-h-[32px] rounded-[2px] border border-[var(--line)] px-2.5 py-1 font-mono-num text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)] data-[active=true]:border-[var(--accent)] data-[active=true]:bg-[var(--accent-soft)] data-[active=true]:text-[var(--ink)]"
+              className="min-h-[30px] rounded-full border border-[var(--line)] px-2.5 py-1 font-mono-num text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--accent-cyan)] hover:text-[var(--ink)] data-[active=true]:border-[var(--accent)] data-[active=true]:bg-[var(--accent-soft)] data-[active=true]:text-[var(--ink)]"
             >
               {cnt}B
             </button>

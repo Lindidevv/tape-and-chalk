@@ -2,6 +2,7 @@ node_modules/
 .next/
 .shots/
 .shots-v2/
+.shots-v3/
 .vercel/
 .env*.local
 coverage/

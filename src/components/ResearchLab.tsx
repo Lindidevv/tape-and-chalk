@@ -112,7 +112,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
     const ddTop = eqH + 22;
     const ddH = H - ddTop - 22;
 
-    ctx.fillStyle = "#080a0e";
+    ctx.fillStyle = "#030509";
     ctx.fillRect(0, 0, W, H);
 
     const stratCurve =
@@ -165,7 +165,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
     ctx.stroke();
 
     // Strategy Equity Curve
-    ctx.strokeStyle = "#e59a3c";
+    ctx.strokeStyle = "#34d399";
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
@@ -175,7 +175,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
     ctx.stroke();
 
     // Legend
-    ctx.fillStyle = "#e59a3c";
+    ctx.fillStyle = "#34d399";
     ctx.fillText(
       accMode === "product" ? "STRATEGY (COMPOUNDED NET)" : "STRATEGY (QLIB SUM MODE)",
       padL + 4,
@@ -200,7 +200,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
     ctx.closePath();
     ctx.fillStyle = "rgba(228, 93, 82, 0.2)";
     ctx.fill();
-    ctx.strokeStyle = "#e45d52";
+    ctx.strokeStyle = "#fb7185";
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
@@ -240,7 +240,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
         </section>
 
         {/* Strategy & Friction Controls */}
-        <section aria-label="Backtest configuration" className="mb-6 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-4">
+        <section aria-label="Backtest configuration" className="glass-panel mb-6 p-5">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-5">
               <label htmlFor="strategy-select" className="block font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
@@ -254,7 +254,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
                   setStrategyId(next);
                   runFetch(symbol, next, feeBps, slippageBps);
                 }}
-                className="mt-1.5 h-10 w-full rounded-[3px] border border-[var(--line)] bg-[var(--well)] px-3 text-sm text-[var(--ink)]"
+                className="mt-1.5 h-10 w-full rounded-xl border border-[var(--line)] bg-[var(--well)] px-3 text-sm text-[var(--ink)]"
               >
                 {(Object.keys(STRATEGY_CATALOG) as Array<Exclude<StrategyId, "custom">>).map((id) => (
                   <option key={id} value={id} className="bg-[var(--surface)]">
@@ -328,11 +328,11 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
 
         {/* Evidence Note & Sample Size Disclosure */}
         {errorMsg && (
-          <div role="alert" className="mb-4 rounded-[3px] border border-[var(--negative)] bg-[var(--negative-soft)] px-4 py-2.5 text-xs text-[var(--ink)]">
+          <div role="alert" className="mb-4 rounded-xl border border-[var(--negative)] bg-[var(--negative-soft)] px-4 py-2.5 text-xs text-[var(--ink)]">
             {errorMsg}
           </div>
         )}
-        <div className="mb-5 flex items-start gap-2.5 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted)]">
+        <div className="glass-panel mb-5 flex items-start gap-2.5 px-4 py-3 text-xs text-[var(--muted)]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           <div>
             <strong className="text-[var(--ink)]">{bt.icLabel}:</strong>{" "}
@@ -345,7 +345,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
         {/* Main Charts & KPI Table */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className={`lg:col-span-8 ${loading ? "opacity-60" : ""}`}>
-            <div ref={wrapRef} className="overflow-hidden rounded-[3px] border border-[var(--line)] bg-[var(--well)]">
+            <div ref={wrapRef} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--well)] shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
               <canvas
                 ref={canvasRef}
                 style={{ width: chartW, height: 310 }}
@@ -356,7 +356,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
             </div>
 
             {/* Walk-Forward Fold Stability */}
-            <div className="mt-5 overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface)]">
+            <div className="glass-panel mt-5 overflow-x-auto">
               <div className="border-b border-[var(--line)] px-4 py-3">
                 <h2 className="font-display text-lg font-medium text-[var(--ink)]">
                   Walk-Forward Fold Stability
@@ -404,7 +404,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
 
           {/* Right Summary & Trade Ledger */}
           <aside className="flex flex-col gap-5 lg:col-span-4">
-            <div className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-5">
+            <div className="glass-panel p-5">
               <h2 className="font-display text-lg font-medium text-[var(--ink)]">
                 Diagnostic Ledger
               </h2>
@@ -426,7 +426,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
               </dl>
             </div>
 
-            <div className="rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-5">
+            <div className="glass-panel p-5">
               <h2 className="font-display text-lg font-medium text-[var(--ink)]">
                 Executed Next-Open Trades
               </h2>
@@ -439,7 +439,7 @@ export function ResearchLab({ initialData }: ResearchLabProps) {
                   {bt.trades.map((tr, i) => (
                     <div
                       key={`${tr.entryBarIndex}-${i}`}
-                      className="rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-2.5"
+                      className="rounded-xl border border-[var(--line)] bg-[var(--well)] p-3"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[var(--muted)]">

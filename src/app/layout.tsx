@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Newsreader, Schibsted_Grotesk } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { Motion } from "@/components/Motion";
 import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
-const newsreader = Newsreader({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  style: ["normal", "italic"],
   variable: "--font-display",
   display: "swap",
 });
 
-const schibsted = Schibsted_Grotesk({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
@@ -28,36 +27,35 @@ const SITE_URL = getSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Tape & Chalk · Quantitative Trading Analysis & Socratic Studio",
+    default: "Tape & Chalk · Plain-English Stock & Crypto Studio",
     template: "%s · Tape & Chalk",
   },
   description:
-    "Stock and crypto quantitative technical analysis workbench uniting Qlib Alpha158, GS-Quant risk, JPMorgan cones, and Jane Street Socratic tutoring.",
+    "Live stock and crypto analysis that translates institutional quant indicators (Qlib, GS-Quant, JPMorgan, Jane Street) into plain-English beginner visual guides.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
-    title: "Tape & Chalk · Quantitative Trading Analysis & Socratic Studio",
+    title: "Tape & Chalk · Modern Quantitative Charting & Beginner Trading Studio",
     description:
-      "Evidence-linked technical analysis for stocks and crypto paired with a Jane Street Socratic tutoring bench.",
+      "Plain-English stock & crypto chart analysis backed by institutional quantitative math and an interactive Socratic tutor.",
     type: "website",
     siteName: "Tape & Chalk",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tape & Chalk · Quantitative Trading Analysis & Socratic Studio",
+    title: "Tape & Chalk · Modern Quantitative Charting & Beginner Trading Studio",
     description:
-      "Evidence-linked technical analysis for stocks and crypto paired with a Jane Street Socratic tutoring bench.",
+      "Plain-English stock & crypto chart analysis backed by institutional quantitative math and an interactive Socratic tutor.",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0f14",
+  themeColor: "#05070b",
   width: "device-width",
   initialScale: 1,
 };
 
-// Runs before first paint: hidden-until-revealed styles apply only when JS and motion are allowed.
 const FLAGS_SCRIPT = `document.documentElement.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion');`;
 
 export default function RootLayout({
@@ -73,13 +71,13 @@ export default function RootLayout({
     operatingSystem: "Web",
     url: SITE_URL,
     description:
-      "Stock and crypto quantitative technical analysis workbench and Jane Street Socratic learning studio.",
+      "Beginner-friendly stock and crypto quantitative analysis studio with interactive plain-English chart explainers and Socratic learning.",
   };
 
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${schibsted.variable} ${jetbrains.variable}`}
+      className={`${spaceGrotesk.variable} ${plusJakarta.variable} ${jetbrains.variable}`}
       suppressHydrationWarning
     >
       <head>
@@ -90,11 +88,11 @@ export default function RootLayout({
           Skip to main content
         </a>
 
-        {/* MotionSites subtle atmospheric grain + architectural rails (pointer-events-none) */}
+        {/* Subtle atmospheric grain + wide-desktop architectural rails */}
         <div className="chalk-grain" aria-hidden="true" />
         <div className="arch-rails" aria-hidden="true" />
 
-        {/* Persistent Awwwards Tape-Shutter Page Transition Curtain */}
+        {/* Persistent Luminous Emerald/Cyan Optical-Beam Page Transition Curtain */}
         <div id="curtain" aria-hidden="true">
           <div className="curtain__panel">
             <div className="curtain__rule" />

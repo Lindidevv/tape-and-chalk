@@ -13,11 +13,11 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#0c0f14",
-          color: "#f1ede4",
+          background: "linear-gradient(135deg, #05070b 0%, #09131f 58%, #041512 100%)",
+          color: "#f3f7fb",
           padding: "64px",
-          border: "1px solid rgba(241, 237, 228, 0.14)",
-          fontFamily: "Georgia, serif",
+          border: "1px solid rgba(226, 240, 255, 0.14)",
+          fontFamily: "system-ui, sans-serif",
         }}
       >
         <div
@@ -26,21 +26,21 @@ export default function OpenGraphImage() {
             justifyContent: "space-between",
             fontSize: 22,
             letterSpacing: "0.08em",
-            color: "#e59a3c",
+            color: "#34d399",
             textTransform: "uppercase",
             fontFamily: "monospace",
           }}
         >
           <span>TAPE &amp; CHALK</span>
-          <span>QLIB · GS-QUANT · JPM · JANE STREET</span>
+          <span>LIVE CHARTS · PLAIN ENGLISH · QUANT PROOF</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <div style={{ fontSize: 68, lineHeight: 1.05, fontWeight: 500 }}>
-            Quantitative Technical Analysis &amp; Socratic Studio
+          <div style={{ fontSize: 66, lineHeight: 1.02, fontWeight: 600, letterSpacing: "-0.03em" }}>
+            Read Any Stock or Crypto Chart Without Guessing
           </div>
-          <div style={{ fontSize: 26, color: "#98a4b3", fontFamily: "sans-serif" }}>
-            Evidence-linked charts for stocks and crypto paired with an earned-mastery tutoring bench.
+          <div style={{ fontSize: 26, color: "#94a3b8" }}>
+            Institutional math from Qlib, GS-Quant, JPMorgan, and Jane Street translated into crystal-clear visual guides.
           </div>
         </div>
 
@@ -49,13 +49,13 @@ export default function OpenGraphImage() {
             display: "flex",
             gap: 28,
             fontSize: 18,
-            color: "#98a4b3",
+            color: "#38bdf8",
             fontFamily: "monospace",
           }}
         >
-          <span>CLOSED-BAR CAUSAL ENGINE</span>
+          <span>BEGINNER MODE DEFAULT</span>
           <span>·</span>
-          <span>252 / 365 BASIS</span>
+          <span>4-STEP CHART TOUR</span>
           <span>·</span>
           <span>ZERO LOOKAHEAD</span>
         </div>
