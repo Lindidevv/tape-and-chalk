@@ -79,6 +79,34 @@ async function fetchBinanceBars(symbol: string, interval: Interval): Promise<Raw
   });
 }
 
+/**
+ * R2-DATA-01 & R2-DATA-02 fix: Pure completeness predicate applied to EVERY Yahoo bar.
+ * - For 1d equities with regular-session metadata:
+ *   - Any bar preceding today's regular open (`barTsMs < regStartMs - 1h`) is already CLOSED (fixes pre-market 08:00 ET stale drop!).
+ *   - A bar inside the current regular session is complete once `nowMs >= regEndMs`.
+ * - For 1w equities: a weekly bar is complete only once its 7-day window has elapsed (`barTsMs + 7d <= nowMs`),
+ *   so an open current week or trailing live-quote row is always rejected as incomplete.
+ */
+export function isYahooBarComplete(params: {
+  barTsMs: number;
+  interval: Interval;
+  nowMs: number;
+  regStartMs: number | null;
+  regEndMs: number | null;
+}): boolean {
+  const { barTsMs, interval, nowMs, regStartMs, regEndMs } = params;
+  if (interval === "1w") {
+    return barTsMs + 7 * 86_400_000 <= nowMs;
+  }
+  if (regStartMs !== null && regEndMs !== null) {
+    if (barTsMs < regStartMs - 3_600_000) {
+      return true; // Prior session already closed
+    }
+    return nowMs >= regEndMs;
+  }
+  return barTsMs + 86_400_000 <= nowMs;
+}
+
 async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBar[]> {
   if (interval === "4h") {
     throw new Error("4h interval is supported for 24/7 crypto pairs; use 1d or 1w for equities.");
@@ -97,12 +125,10 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
   const quote = result.indicators?.quote?.[0];
   if (!quote) throw new Error("Yahoo chart missing quote series");
 
-  // DATA-05 fix: Use Yahoo's exchange regular session end timestamp to decide if the latest equity bar has closed!
   const regPeriod = result.meta?.currentTradingPeriod?.regular;
   const regStartMs = typeof regPeriod?.start === "number" ? regPeriod.start * 1000 : null;
   const regEndMs = typeof regPeriod?.end === "number" ? regPeriod.end * 1000 : null;
   const nowMs = Date.now();
-  const barStepMs = interval === "1w" ? 7 * 86_400_000 : 86_400_000;
 
   const raw: RawBar[] = [];
   for (let i = 0; i < timestamps.length; i++) {
@@ -113,18 +139,6 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
     const v = quote.volume?.[i] ?? 0;
     if (o == null || h == null || l == null || c == null) continue;
     const tsMs = timestamps[i] * 1000;
-    const isLast = i === timestamps.length - 1;
-
-    let isComplete: boolean | undefined = true;
-    if (isLast) {
-      if (interval === "1d" && regStartMs !== null && regEndMs !== null && tsMs >= regStartMs - 3_600_000) {
-        // Bar belongs to the current/latest exchange session: closed once nowMs >= regEndMs
-        isComplete = nowMs >= regEndMs;
-      } else {
-        isComplete = tsMs + barStepMs <= nowMs;
-      }
-    }
-
     raw.push({
       timestamp: tsMs,
       open: Number(o),
@@ -132,7 +146,7 @@ async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBa
       low: Number(l),
       close: Number(c),
       volume: Number(v),
-      isComplete,
+      isComplete: isYahooBarComplete({ barTsMs: tsMs, interval, nowMs, regStartMs, regEndMs }),
     });
   }
   return raw;
@@ -191,9 +205,16 @@ export async function loadMarketBars(params: {
     };
   }
 
-  // DATA-06 fix: Deduplicate concurrent upstream fetches for identical cacheKey
+  // DATA-06 & R2-DATA-04 fix: Deduplicate concurrent upstream fetches, keeping request-specific intervalWarning outside shared cache
   const existingFlight = IN_FLIGHT.get(cacheKey);
-  if (existingFlight) return existingFlight;
+  if (existingFlight) {
+    const shared = await existingFlight;
+    return {
+      ...shared,
+      bars: shared.bars.map((b) => ({ ...b })),
+      warnings: [...intervalWarning, ...shared.warnings],
+    };
+  }
 
   const flight = (async (): Promise<LoadMarketResult> => {
     try {
@@ -213,11 +234,11 @@ export async function loadMarketBars(params: {
         fetchedAt: new Date(nowMs).toISOString(),
         stale: false,
       };
-      const allWarnings = [...intervalWarning, ...normalized.warnings];
+      // Cache ONLY normalized.warnings (never caller-specific intervalWarning!)
       setBoundedCache(cacheKey, {
         bars: normalized.bars,
         source,
-        warnings: allWarnings,
+        warnings: normalized.warnings,
         expiresAt: nowMs + TTL_MS,
         staleUntil: nowMs + STALE_WINDOW_MS,
       });
@@ -226,7 +247,7 @@ export async function loadMarketBars(params: {
         interval,
         bars: normalized.bars.map((b) => ({ ...b })),
         source,
-        warnings: allWarnings,
+        warnings: normalized.warnings,
       };
     } catch (err) {
       if (cached && cached.staleUntil > nowMs) {
@@ -241,7 +262,6 @@ export async function loadMarketBars(params: {
             note: `Upstream fallback: ${err instanceof Error ? err.message : String(err)}`,
           },
           warnings: [
-            ...intervalWarning,
             ...cached.warnings,
             "Serving stale cache after upstream request error.",
           ],
@@ -261,7 +281,6 @@ export async function loadMarketBars(params: {
           note: err instanceof Error ? err.message : String(err),
         },
         warnings: [
-          ...intervalWarning,
           `Live fetch failed (${err instanceof Error ? err.message : String(err)}). Explicitly switched to deterministic offline fixture data.`,
         ],
       };
@@ -271,5 +290,10 @@ export async function loadMarketBars(params: {
   })();
 
   IN_FLIGHT.set(cacheKey, flight);
-  return flight;
+  const res = await flight;
+  return {
+    ...res,
+    bars: res.bars.map((b) => ({ ...b })),
+    warnings: [...intervalWarning, ...res.warnings],
+  };
 }

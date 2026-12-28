@@ -54,7 +54,8 @@ export function TopNav({
         <div className="flex items-center gap-6">
           <Link
             href="/"
-            className="group flex items-baseline gap-2.5 text-[var(--ink)] transition-transform duration-200 hover:-translate-y-[1px]"
+            prefetch={false}
+            className="group flex shrink-0 items-baseline gap-2.5 whitespace-nowrap text-[var(--ink)] transition-transform duration-200 hover:-translate-y-[1px]"
           >
             <span className="font-display text-lg font-medium tracking-[-0.02em]">
               Tape &amp; Chalk
@@ -71,6 +72,7 @@ export function TopNav({
                 <Link
                   key={item.href}
                   href={symbol && item.href !== "/method" ? `${item.href}?symbol=${encodeURIComponent(symbol)}` : item.href}
+                  prefetch={false}
                   className="nav-link"
                   data-active={active ? "true" : "false"}
                   aria-current={active ? "page" : undefined}
@@ -108,7 +110,7 @@ export function TopNav({
                 )}
               </select>
 
-              <form onSubmit={handleCustomSubmit} className="hidden items-center md:flex">
+              <form onSubmit={handleCustomSubmit} className="flex items-center">
                 <label htmlFor="custom-ticker" className="sr-only">
                   Enter any stock or crypto ticker
                 </label>
@@ -119,8 +121,8 @@ export function TopNav({
                     type="text"
                     value={customInput}
                     onChange={(e) => setCustomInput(e.target.value)}
-                    placeholder="Any ticker (e.g. AMD, DOGE)"
-                    className="h-9 w-44 rounded-l-[3px] border border-[var(--line)] bg-[var(--well)] pl-8 pr-2.5 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none"
+                    placeholder="Ticker (AMD, DOGE)"
+                    className="h-9 w-36 rounded-l-[3px] border border-[var(--line)] bg-[var(--well)] pl-8 pr-2 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none sm:w-44"
                   />
                   <button
                     type="submit"
@@ -164,6 +166,7 @@ export function TopNav({
           {pathname !== "/learn" && (
             <Link
               href={symbol ? `/learn?symbol=${encodeURIComponent(symbol)}` : "/learn"}
+              prefetch={false}
               className="btn-primary text-xs"
             >
               <span>Socratic Drill</span>

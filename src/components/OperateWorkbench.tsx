@@ -385,73 +385,93 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
             </Link>
           </div>
 
-          {deckTab === "alpha158" && (
-            <div className="overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface)]">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--line)] bg-[var(--well)] font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
-                    <th className="px-4 py-3">Factor</th>
-                    <th className="px-4 py-3">Family</th>
-                    <th className="px-4 py-3 text-right">Latest Value</th>
-                    <th className="px-4 py-3">Formula &amp; Upstream Convention</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--line)]">
-                  {[
-                    {
-                      name: "KMID2 / KUP2 / KLOW2",
-                      family: "K-Bar Geometry",
-                      val: `${fmtNum(snapshot.factors.kbar.kmid2[lastIdx])} / ${fmtNum(snapshot.factors.kbar.kup2[lastIdx])} / ${fmtNum(snapshot.factors.kbar.klow2[lastIdx])}`,
-                      note: "Range-normalized body, upper wick, and lower wick ratios (scale-invariant across assets).",
-                    },
-                    {
-                      name: "BETA20 (Trend Slope)",
-                      family: "OLS Regression",
-                      val: `${fmtPct(snapshot.factors.ols20.beta[lastIdx])}/bar`,
-                      note: "Normalized 20-bar linear regression slope (slope / C_t). Distinct from market beta vs benchmark.",
-                    },
-                    {
-                      name: "RSQR20 (Linearity)",
-                      family: "OLS Regression",
-                      val: fmtNum(snapshot.factors.ols20.rsqr[lastIdx]),
-                      note: "R² of 20-bar price fit [0..1]. Measures consistency, never direction; uses relative std guard.",
-                    },
-                    {
-                      name: "RESI20 (Trend Residual)",
-                      family: "OLS Regression",
-                      val: fmtPct(snapshot.factors.ols20.resi[lastIdx]),
-                      note: "(C_t - Fitted_t) / C_t. Isolates short-term stretch away from the prevailing trend line.",
-                    },
-                    {
-                      name: "ROC20 (Signed vs Qlib)",
-                      family: "Momentum",
-                      val: `${fmtPct(snapshot.factors.roc20[lastIdx])} (Qlib: ${fmtNum(snapshot.factors.qlibRoc20[lastIdx], 3)})`,
-                      note: "Displays conventional C_t/C_{t-20} - 1 alongside raw Qlib C_{t-20}/C_t (<1 means rally).",
-                    },
-                    {
-                      name: "RSV20 / IMAX20 / IMIN20",
-                      family: "Range & Recency",
-                      val: `${fmtPct(snapshot.factors.rsv20[lastIdx], false)} · Hi ${fmtNum(snapshot.factors.imax20[lastIdx])} · Lo ${fmtNum(snapshot.factors.imin20[lastIdx])}`,
-                      note: "Stochastic position in 20-bar range plus Aroon-style recency (1.0 = today).",
-                    },
-                    {
-                      name: "CORR20 / CORD20",
-                      family: "Price-Volume Flow",
-                      val: `${fmtNum(snapshot.factors.corr20[lastIdx])} / ${fmtNum(snapshot.factors.cord20[lastIdx])}`,
-                      note: "20-bar correlation of price with log volume (CORR) and returns with log volume changes (CORD).",
-                    },
-                  ].map((row) => (
-                    <tr key={row.name} className="hover:bg-[var(--surface-raised)]/60">
-                      <td className="px-4 py-3 font-mono-num text-xs font-semibold text-[var(--ink)]">{row.name}</td>
-                      <td className="px-4 py-3 text-xs text-[var(--accent)]">{row.family}</td>
-                      <td className="px-4 py-3 text-right font-mono-num text-xs text-[var(--ink)]">{row.val}</td>
-                      <td className="px-4 py-3 text-xs text-[var(--muted)]">{row.note}</td>
-                    </tr>
+          {deckTab === "alpha158" && (() => {
+            const alphaRows = [
+              {
+                name: "KMID2 / KUP2 / KLOW2",
+                family: "K-Bar Geometry",
+                val: `${fmtNum(snapshot.factors.kbar.kmid2[lastIdx])} / ${fmtNum(snapshot.factors.kbar.kup2[lastIdx])} / ${fmtNum(snapshot.factors.kbar.klow2[lastIdx])}`,
+                note: "Range-normalized body, upper wick, and lower wick ratios (scale-invariant across assets).",
+              },
+              {
+                name: "BETA20 (Trend Slope)",
+                family: "OLS Regression",
+                val: `${fmtPct(snapshot.factors.ols20.beta[lastIdx])}/bar`,
+                note: "Normalized 20-bar linear regression slope (slope / C_t). Distinct from market beta vs benchmark.",
+              },
+              {
+                name: "RSQR20 (Linearity)",
+                family: "OLS Regression",
+                val: fmtNum(snapshot.factors.ols20.rsqr[lastIdx]),
+                note: "R² of 20-bar price fit [0..1]. Measures consistency, never direction; uses relative std guard.",
+              },
+              {
+                name: "RESI20 (Trend Residual)",
+                family: "OLS Regression",
+                val: fmtPct(snapshot.factors.ols20.resi[lastIdx]),
+                note: "(C_t - Fitted_t) / C_t. Isolates short-term stretch away from the prevailing trend line.",
+              },
+              {
+                name: "ROC20 (Signed vs Qlib)",
+                family: "Momentum",
+                val: `${fmtPct(snapshot.factors.roc20[lastIdx])} (Qlib: ${fmtNum(snapshot.factors.qlibRoc20[lastIdx], 3)})`,
+                note: "Displays conventional C_t/C_{t-20} - 1 alongside raw Qlib C_{t-20}/C_t (<1 means rally).",
+              },
+              {
+                name: "RSV20 / IMAX20 / IMIN20",
+                family: "Range & Recency",
+                val: `${fmtPct(snapshot.factors.rsv20[lastIdx], false)} · Hi ${fmtNum(snapshot.factors.imax20[lastIdx])} · Lo ${fmtNum(snapshot.factors.imin20[lastIdx])}`,
+                note: "Stochastic position in 20-bar range plus Aroon-style recency (1.0 = today).",
+              },
+              {
+                name: "CORR20 / CORD20",
+                family: "Price-Volume Flow",
+                val: `${fmtNum(snapshot.factors.corr20[lastIdx])} / ${fmtNum(snapshot.factors.cord20[lastIdx])}`,
+                note: "20-bar correlation of price with log volume (CORR) and returns with log volume changes (CORD).",
+              },
+            ];
+            return (
+              <>
+                {/* Mobile stacked layout (< md): zero horizontal clipping at 390px */}
+                <div className="divide-y divide-[var(--line)] rounded-[3px] border border-[var(--line)] bg-[var(--surface)] md:hidden">
+                  {alphaRows.map((row) => (
+                    <div key={row.name} className="p-4">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="font-mono-num text-xs font-semibold text-[var(--ink)]">{row.name}</span>
+                        <span className="font-mono-num text-xs text-[var(--ink)]">{row.val}</span>
+                      </div>
+                      <div className="mt-1 text-[11px] font-medium text-[var(--accent)]">{row.family}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{row.note}</p>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                </div>
+
+                {/* Desktop tabular matrix (>= md) */}
+                <div className="hidden overflow-x-auto rounded-[3px] border border-[var(--line)] bg-[var(--surface)] md:block">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-[var(--line)] bg-[var(--well)] font-mono-num text-[11px] uppercase tracking-[0.06em] text-[var(--muted)]">
+                        <th className="px-4 py-3">Factor</th>
+                        <th className="px-4 py-3">Family</th>
+                        <th className="px-4 py-3 text-right">Latest Value</th>
+                        <th className="px-4 py-3">Formula &amp; Upstream Convention</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--line)]">
+                      {alphaRows.map((row) => (
+                        <tr key={row.name} className="hover:bg-[var(--surface-raised)]/60">
+                          <td className="px-4 py-3 font-mono-num text-xs font-semibold text-[var(--ink)]">{row.name}</td>
+                          <td className="px-4 py-3 text-xs text-[var(--accent)]">{row.family}</td>
+                          <td className="px-4 py-3 text-right font-mono-num text-xs text-[var(--ink)]">{row.val}</td>
+                          <td className="px-4 py-3 text-xs text-[var(--muted)]">{row.note}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            );
+          })()}
 
           {deckTab === "risk" && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -725,9 +745,9 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
             <span>Educational quantitative analysis &amp; Socratic research bench. Not financial advice.</span>
           </div>
           <div className="flex items-center gap-4 font-mono-num text-[11px]">
-            <Link href="/learn" className="hover:text-[var(--ink)]">Socratic Studio</Link>
-            <Link href="/research" className="hover:text-[var(--ink)]">Walk-Forward Lab</Link>
-            <Link href="/method" className="hover:text-[var(--ink)]">4-Repo Audit</Link>
+            <Link href="/learn" prefetch={false} className="hover:text-[var(--ink)]">Socratic Studio</Link>
+            <Link href="/research" prefetch={false} className="hover:text-[var(--ink)]">Walk-Forward Lab</Link>
+            <Link href="/method" prefetch={false} className="hover:text-[var(--ink)]">4-Repo Audit</Link>
           </div>
         </div>
       </footer>

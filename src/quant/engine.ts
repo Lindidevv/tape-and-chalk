@@ -48,17 +48,18 @@ function stableSnapshotId(params: {
   lastTs: number;
   lastClose: number;
   barCount: number;
-  sourceMode: string;
+  isFixture: boolean;
   sigma: number;
 }): string {
   const cleanSym = params.symbol.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const payload = `${cleanSym}|${params.interval}|${params.lastTs}|${params.lastClose.toFixed(8)}|${params.barCount}|${params.sourceMode}|${params.sigma.toFixed(6)}`;
+  const sourceBucket = params.isFixture ? "fixture" : "market";
+  const payload = `${cleanSym}|${params.interval}|${params.lastTs}|${params.lastClose.toFixed(8)}|${params.barCount}|${sourceBucket}|${params.sigma.toFixed(6)}`;
   let hash = 2166136261;
   for (let i = 0; i < payload.length; i++) {
     hash ^= payload.charCodeAt(i);
     hash = Math.imul(hash, 16777619) >>> 0;
   }
-  return `snap-${cleanSym}-${params.interval}-${params.sourceMode}-${hash.toString(16)}`;
+  return `snap-${cleanSym}-${params.interval}-${sourceBucket}-${hash.toString(16)}`;
 }
 
 /**
@@ -90,9 +91,10 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
   const indicators = computeIndicators(bars, annualizationFactor);
   const factors = computeQlibFactors(bars);
 
-  // DATA-03 fix: NEVER compute live asset beta against synthetic fixture benchmark bars!
+  // DATA-03 / R2-DATA-03 fix: Suppress beta/correlation whenever exactly one side is a synthetic fixture!
   const mixedLiveFixtureBench =
-    source.mode !== "fixture" && input.benchmarkSource?.mode === "fixture";
+    Boolean(input.benchmarkSource) &&
+    (source.mode === "fixture") !== (input.benchmarkSource?.mode === "fixture");
   const effectiveBenchmarkBars = mixedLiveFixtureBench ? undefined : input.benchmarkBars;
 
   const risk = computeRiskSummary(bars, {
@@ -103,7 +105,7 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
   });
 
   if (mixedLiveFixtureBench) {
-    risk.benchmarkNote = `Beta and correlation omitted: live ${instrument.symbol} cannot be paired with offline fixture ${instrument.benchmarkSymbol} data.`;
+    risk.benchmarkNote = `Beta and correlation omitted: cannot pair ${source.mode} ${instrument.symbol} data with ${input.benchmarkSource?.mode} ${instrument.benchmarkSymbol} benchmark data.`;
   }
 
   const lastBar = bars[last];
@@ -256,7 +258,8 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
   }
 
   if (macdHist !== null) {
-    const macdDesc = `MACD(12,26,9) histogram is ${macdHist >= 0 ? "positive" : "negative"} (${macdHist.toFixed(3)})`;
+    const macdFmt = `${macdHist >= 0 ? "+" : "-"}${formatPrice(Math.abs(macdHist))}`;
+    const macdDesc = `MACD(12,26,9) histogram is ${macdHist >= 0 ? "positive" : "negative"} (${macdFmt})`;
     if (direction === "bullish") {
       if (macdHist >= 0) supportNotes.push(macdDesc);
       else counterNotes.push(`${macdDesc}, conflicting with the upward regression slope`);
@@ -278,7 +281,14 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
   }
 
   if (rsv20 !== null) {
-    supportNotes.push(`price holds at ${(rsv20 * 100).toFixed(0)}% of its 20-bar high-low range (RSV20)`);
+    const rsvDesc = `price holds at ${(rsv20 * 100).toFixed(0)}% of its 20-bar high-low range (RSV20)`;
+    if (direction === "bullish" && rsv20 < 0.4) {
+      counterNotes.push(`${rsvDesc}, near the lower half of its 20-bar range despite positive slope`);
+    } else if (direction === "bearish" && rsv20 > 0.6) {
+      counterNotes.push(`${rsvDesc}, sitting high in its 20-bar range despite negative slope`);
+    } else {
+      supportNotes.push(rsvDesc);
+    }
   }
 
   if (cord20 !== null && cord20 < 0.05) {
@@ -303,10 +313,10 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
     title: "Supporting Evidence",
     text:
       supportNotes.length > 0
-        ? `${supportNotes.join("; ")}.`
+        ? `${supportNotes.join("; ").replace(/^[a-z]/, (ch) => ch.toUpperCase())}.`
         : "Limited confirming momentum alignment across moving averages and oscillators.",
     metricLabel: "Wilder RSI(14) / MACD",
-    metricValue: `RSI ${formatNum(rsi14, 1)} · Hist ${formatNum(macdHist, 3)}`,
+    metricValue: `RSI ${formatNum(rsi14, 1)} · Hist ${macdHist !== null ? `${macdHist >= 0 ? "+" : "-"}${formatPrice(Math.abs(macdHist))}` : "N/A"}`,
     formula: "RSI = 100 - 100 / (1 + SMMA(Gain,14) / SMMA(Loss,14))",
     sourceRepo: "gs-quant",
     factorKeys: ["rsi14", "macd.histogram", "sma20", "sma50", "rsv20"],
@@ -328,7 +338,7 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
     id: "claim-counter",
     category: "counter",
     title: "Counter-Evidence & Risks",
-    text: `${counterNotes.join("; ")}.`,
+    text: `${counterNotes.join("; ").replace(/^[a-z]/, (ch) => ch.toUpperCase())}.`,
     metricLabel: counterFocus === "volume" ? "CORD20 Flow" : counterFocus === "bollinger" ? "RESI20 / %B" : "Max Drawdown",
     metricValue:
       counterFocus === "volume"
@@ -416,7 +426,7 @@ export function analyzeMarket(input: AnalyzeMarketInput): AnalysisSnapshot {
       lastTs: lastBar?.timestamp ?? 0,
       lastClose,
       barCount: n,
-      sourceMode: source.mode,
+      isFixture: source.mode === "fixture",
       sigma: sigmaAnnual,
     }),
     instrument,

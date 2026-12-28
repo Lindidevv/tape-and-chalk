@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "404 Unpriced Route",
+  description: "No closed bars exist at this path on Tape & Chalk.",
+};
 
 export default function NotFound() {
   return (

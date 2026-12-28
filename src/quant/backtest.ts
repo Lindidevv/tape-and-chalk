@@ -351,10 +351,11 @@ export function runBacktest(bars: Bar[], options: BacktestOptions): BacktestResu
   const effectiveSampleSize = Math.floor(factorVals.length / horizon);
 
   const costText = `${perLegBps} bps/leg (${perLegBps * 2} bps round-trip)`;
+  const tradeWord = trades.length === 1 ? "closed trade" : "closed trades";
   const evidenceNote =
     effectiveSampleSize < 20
-      ? `Insufficient independent evidence (N_eff = ${effectiveSampleSize} non-overlapping 5-bar blocks; ${trades.length} closed trades; ${costText}). Treat as exploratory diagnostic, not proof of tradable edge.`
-      : `Evaluated across ${effectiveSampleSize} non-overlapping 5-bar blocks (${trades.length} closed trades) at ${costText}.`;
+      ? `Insufficient independent evidence (N_eff = ${effectiveSampleSize} non-overlapping 5-bar blocks; ${trades.length} ${tradeWord}; ${costText}). Treat as exploratory diagnostic, not proof of tradable edge.`
+      : `Evaluated across ${effectiveSampleSize} non-overlapping 5-bar blocks (${trades.length} ${tradeWord}) at ${costText}.`;
 
   return {
     strategyId: options.strategyId,

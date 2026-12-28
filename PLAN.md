@@ -99,3 +99,8 @@ C:\Users\PC1\Desktop\claude\383\trading-bot\
 - `npm run bot -- BTC-USD` & `npm run bot -- NVDA` — verifies CLI analysis bot end-to-end.
 - `npm run build` — production Next.js build & strict TypeScript check.
 - Production server (`npx next start -p 4410`) + `awwwards` Playwright `shoot.mjs` & `audit.mjs` + fresh Awwwards Critic subagent + fresh Cross-Model Code Inspection (`claude` & `codex`).
+
+## 7. Scope Amendments (Verified Against Shipped Code)
+- **Numerical Oracle**: Implemented using pure Python 3 standard library (`math`, `statistics`, `random`) instead of NumPy/SciPy C-extensions so `npm run oracle` executes reliably on any Python 3.10+ environment without native ABI issues.
+- **Fixtures & Fundamentals**: Deterministic multi-regime fixtures and illustrative historical Form 10-K Altman Z'' sandbox baselines are served via `src/data/fixtures.ts` and `/api/analyze` (no separate `/api/fundamentals` route or static `fixtures/market-fixtures.json` needed).
+- **Socratic Auto-Grading Cap**: Automatic structured grading is capped at level `4/5` (independent mastery); level `5/5` (teaching others) is intentionally reserved for live human/LLM dialogue outside deterministic option grading.

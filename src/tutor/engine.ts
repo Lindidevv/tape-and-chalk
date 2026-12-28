@@ -213,10 +213,12 @@ function spawnQuestion(
   const prog = state.skills[skillId];
   const diff = clampDifficulty((opts.isDiagnostic ? 2 : prog.level + 1) + state.difficultyBias);
   const nextCounter = state.questionCounter + 1;
-  // TUTOR-04 fix: guarantee a different variant on immediate re-test!
+  // R2-TUTOR-01 fix: Always default avoided variant to lastVariantKey so consecutive questions on any skill
+  // (including delayed unprompted recall after an intervening skill!) always rotate to a fresh variant!
+  const avoidKey = opts.avoidVariantKey ?? prog.lastVariantKey;
   let variantKey = nextCounter % 2;
-  if (opts.avoidVariantKey !== undefined && variantKey === opts.avoidVariantKey % 2) {
-    variantKey = (opts.avoidVariantKey + 1) % 2;
+  if (avoidKey !== undefined && variantKey === avoidKey % 2) {
+    variantKey = (avoidKey + 1) % 2;
   }
 
   const q = synthesizeQuestion({
@@ -317,19 +319,20 @@ export function transitionTutor(
 
   if (event.type === "RESUME_STATE") {
     const restored = deserializeTutorState(event.serialized);
-    // TUTOR-06 fix: never leave a stale question attached to a different snapshot!
+    // R2-TUTOR-02 fix: Respawn restored.activeQuestion.skillId while preserving diagnostic/review/recall flags!
     if (restored.activeQuestion && restored.activeQuestion.snapshotId !== snapshot.id) {
+      const prevQ = restored.activeQuestion;
       restored.messages.push({
         id: makeMessageId(restored.turn + 1, restored.messages.length),
         role: "tutor",
         kind: "feedback",
-        text: `Chart snapshot changed (${restored.activeQuestion.symbol} to ${snapshot.instrument.symbol}). Preserved your skill levels and generated a fresh question bound to the current frozen snapshot.`,
+        text: `Chart snapshot changed (${prevQ.symbol} to ${snapshot.instrument.symbol}). Preserved your skill levels and refreshed the active question against the current frozen snapshot.`,
         timestamp: Date.now(),
       });
-      return spawnQuestion(restored, snapshot, restored.focusSkillId, {
-        isDiagnostic: restored.phase === "diagnostic",
-        isSpacedReview: false,
-        isUnpromptedRecall: false,
+      return spawnQuestion(restored, snapshot, prevQ.skillId, {
+        isDiagnostic: prevQ.isDiagnostic || restored.phase === "diagnostic",
+        isSpacedReview: prevQ.isSpacedReview,
+        isUnpromptedRecall: prevQ.isUnpromptedRecall,
       });
     }
     return restored;
@@ -543,9 +546,11 @@ export function transitionTutor(
     }
 
     const picked = q.options.find((o) => o.id === event.optionId);
-    const answerText = picked
-      ? `${picked.label}${event.reasoning ? ` | Reasoning: ${event.reasoning}` : ""}`
-      : event.reasoning ?? "(no selection)";
+    // R2-TUTOR-03 fix: Ignore unrecognized option IDs ungraded rather than penalizing typos!
+    if (!picked) {
+      return prevState;
+    }
+    const answerText = `${picked.label}${event.reasoning ? ` | Reasoning: ${event.reasoning}` : ""}`;
     state.messages.push({
       id: makeMessageId(state.turn, state.messages.length),
       role: "learner",
@@ -566,7 +571,8 @@ export function transitionTutor(
     }
 
     if (!isCorrectOption) {
-      if ((q.isSpacedReview || q.isUnpromptedRecall) && skill.level > 0) {
+      // R2-TUTOR-04 fix: Demote failed recall/review at most ONCE per question (on first miss only!)
+      if (state.attemptsOnCurrent === 0 && (q.isSpacedReview || q.isUnpromptedRecall) && skill.level > 0) {
         skill.level = (skill.level - 1) as MasteryLevel;
         skill.independentChecks = 0;
         skill.unpromptedRecalls = 0;
@@ -704,6 +710,20 @@ export function transitionTutor(
   return state;
 }
 
+function encodeBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeBase64Utf8(b64: string): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
 export function serializeTutorState(state: TutorState): string {
   const compact = {
     v: state.version,
@@ -722,13 +742,13 @@ export function serializeTutorState(state: TutorState): string {
     awaitingDevilsAdvocate: state.awaitingDevilsAdvocate,
     questionCounter: state.questionCounter,
   };
-  return `TAPE_CHALK_STATE::${Buffer.from(JSON.stringify(compact), "utf8").toString("base64")}`;
+  return `TAPE_CHALK_STATE::${encodeBase64Utf8(JSON.stringify(compact))}`;
 }
 
 export function deserializeTutorState(serialized: string): TutorState {
   const trimmed = serialized.trim().replace(/^resume\s+from:\s*/i, "");
   const raw = trimmed.startsWith("TAPE_CHALK_STATE::")
-    ? Buffer.from(trimmed.slice("TAPE_CHALK_STATE::".length), "base64").toString("utf8")
+    ? decodeBase64Utf8(trimmed.slice("TAPE_CHALK_STATE::".length))
     : trimmed;
   const parsed = JSON.parse(raw);
   const base = createInitialTutorState(parsed.targetMastery === 5 ? 5 : 4);

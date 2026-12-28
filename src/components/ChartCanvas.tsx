@@ -446,13 +446,15 @@ export function ChartCanvas({
       ctx.font = "10px 'JetBrains Mono', monospace";
       ctx.fillText("WILDER RSI(14)", padL + 4, subTop + 11);
     } else if (activeSubPane === "macd") {
-      let maxAbs = 0.0001;
+      // R2-FMT-01 fix: relative floor so sub-cent crypto MACD bars never flatten to 1px
+      let maxAbs = 0;
       for (let i = windowStart; i < revealedBars; i++) {
         const l = snapshot.indicators.macd.line[i];
         const s = snapshot.indicators.macd.signal[i];
         const h = snapshot.indicators.macd.histogram[i];
         for (const v of [l, s, h]) if (v !== null && Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
       }
+      if (maxAbs <= 1e-18) maxAbs = 1e-12;
       const yM = (v: number) => subTop + subH / 2 - (v / (maxAbs * 1.15)) * (subH / 2);
       ctx.strokeStyle = "rgba(241, 237, 228, 0.14)";
       ctx.beginPath();
@@ -614,7 +616,7 @@ export function ChartCanvas({
               type="button"
               onClick={() => setVisibleCount(cnt)}
               data-active={visibleCount === cnt ? "true" : "false"}
-              className="rounded-[2px] border border-[var(--line)] px-2 py-0.5 font-mono-num text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)] data-[active=true]:border-[var(--accent)] data-[active=true]:bg-[var(--accent-soft)] data-[active=true]:text-[var(--ink)]"
+              className="min-h-[32px] rounded-[2px] border border-[var(--line)] px-2.5 py-1 font-mono-num text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)] data-[active=true]:border-[var(--accent)] data-[active=true]:bg-[var(--accent-soft)] data-[active=true]:text-[var(--ink)]"
             >
               {cnt}B
             </button>

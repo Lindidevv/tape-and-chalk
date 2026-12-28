@@ -82,9 +82,17 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
       setSymbol(data.instrument.symbol);
       setInterval(data.interval);
       setFrozenSnapshot(data);
-      if (tutor.activeQuestion) {
-        persistTutor(transitionTutor(tutor, { type: "SYNC_SNAPSHOT" }, data));
-      }
+      // R2-TUTOR-05 fix: read latest tutor state inside functional updater so answers submitted during fetch are never overwritten!
+      setTutor((latest) => {
+        if (!latest.activeQuestion) return latest;
+        const synced = transitionTutor(latest, { type: "SYNC_SNAPSHOT" }, data);
+        try {
+          window.localStorage.setItem(STORAGE_KEY, serializeTutorState(synced));
+        } catch {
+          // ignore storage quota errors
+        }
+        return synced;
+      });
     } catch {
       // Ignore abort or transient fetch error
     }
@@ -177,11 +185,19 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
             <button
               type="button"
               onClick={() => setMaskValues((m) => !m)}
-              data-active={maskValues ? "true" : "false"}
+              data-active={maskValues && Boolean(activeQ) ? "true" : "false"}
               className="btn-instrument text-xs"
             >
               {maskValues ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-              <span>{maskValues ? "Indicators Masked" : "Indicators Visible"}</span>
+              <span>
+                {!activeQ
+                  ? maskValues
+                    ? "Auto-Mask On Drill"
+                    : "Show Values On Drill"
+                  : maskValues
+                    ? "Indicators Masked"
+                    : "Indicators Visible"}
+              </span>
             </button>
 
             <button
@@ -229,8 +245,29 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
                 </button>
               </div>
 
+              {/* Mobile responsive mastery bars (< md): zero right-edge clipping at 390px */}
+              <div className="mt-3 space-y-2 md:hidden">
+                {SKILL_DEFINITIONS.map((def) => {
+                  const prog = tutor.skills[def.id];
+                  return (
+                    <div key={def.id} className="rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-[var(--ink)]">{def.label}</span>
+                        <span className="font-mono-num text-[11px] text-[var(--accent)]">{prog.level}/5</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+                        <div
+                          className="h-full bg-[var(--accent)]"
+                          style={{ width: `${(prog.level / 5) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               {showAsciiMap && (
-                <pre className="mt-3 overflow-x-auto rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-3 font-mono-num text-[11.5px] leading-[1.6] text-[var(--ink)]">
+                <pre className="mt-3 hidden overflow-x-auto rounded-[2px] border border-[var(--line)] bg-[var(--well)] p-3 font-mono-num text-[11.5px] leading-[1.6] text-[var(--ink)] md:block">
                   {asciiMap}
                 </pre>
               )}
@@ -262,12 +299,12 @@ export function SocraticStudio({ initialSnapshot }: SocraticStudioProps) {
           <aside aria-label="Socratic tutor dialogue" className="flex flex-col gap-4 lg:col-span-5">
             {/* Dialogue History */}
             <div className="flex flex-col gap-2.5 rounded-[3px] border border-[var(--line)] bg-[var(--surface)] p-4">
-              <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
                 <span className="font-mono-num text-xs uppercase tracking-[0.06em] text-[var(--accent)]">
                   Phase: {tutor.phase}
                 </span>
-                <span className="font-mono-num text-[11px] text-[var(--muted)]">
-                  Snapshot: {frozenSnapshot.id.slice(0, 22)}
+                <span className="font-mono-num text-[11px] text-[var(--muted)]" title={frozenSnapshot.id}>
+                  Snapshot: {frozenSnapshot.instrument.symbol} · {frozenSnapshot.id.split("-").pop()}
                 </span>
               </div>
 

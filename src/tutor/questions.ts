@@ -214,9 +214,11 @@ function selectSpec(
           devilsAdvocatePrompt: "Why did we override GS-Quant's upstream RSI to return 50 (flagged flat) instead of 100 when both gains and losses are zero?",
         };
       }
+      const macdH = snapshot.indicators.macd.histogram[last];
+      const macdStr = macdH !== null ? `${macdH >= 0 ? "+" : "-"}${formatPrice(Math.abs(macdH))}` : "N/A";
       return {
         maskIndicators: true,
-        prompt: `On ${sym}, MACD(12,26,9) histogram is ${formatNum(snapshot.indicators.macd.histogram[last], 3)}. If price keeps making marginally higher closes while the positive MACD histogram shrinks toward zero, what is happening mathematically?`,
+        prompt: `On ${sym}, MACD(12,26,9) histogram is ${macdStr}. If price keeps making marginally higher closes while the positive MACD histogram shrinks toward zero, what is happening mathematically?`,
         harderExtension: " Contrast deceleration against confirmed trend reversal.",
         chartContext: `EMA(12) vs EMA(26) spread on ${sym}.`,
         highlightRange: { startIndex: Math.max(0, last - 25), endIndex: last, overlayFocus: "rsi" },
@@ -342,11 +344,15 @@ function selectSpec(
       if (v === 0) {
         const pctDd = Math.abs(maxDd * 100);
         const pctRec = rec * 100;
-        const sampleDd = pctDd >= 5 ? pctDd : 25;
-        const sampleRec = pctDd >= 5 ? pctRec : 33.3;
+        const useActual = pctDd >= 5;
+        const sampleDd = useActual ? pctDd : 25;
+        const sampleRec = useActual ? pctRec : 33.3;
+        const leadIn = useActual
+          ? `${sym}'s sample peak-to-trough drawdown is -${sampleDd.toFixed(1)}%.`
+          : `Suppose an asset suffers a -25.0% peak-to-trough drawdown (${sym}'s own recent sample drawdown is a mild -${pctDd.toFixed(1)}%).`;
         return {
           maskIndicators: false,
-          prompt: `${sym}'s sample peak-to-trough drawdown is -${sampleDd.toFixed(1)}%. Roughly what percentage GAIN from that trough is needed just to break even, and why is it larger than ${sampleDd.toFixed(1)}%?`,
+          prompt: `${leadIn} Roughly what percentage GAIN from that trough is needed just to break even, and why is it larger than ${sampleDd.toFixed(1)}%?`,
           harderExtension: " Derive the exact formula 1/(1 + DD) - 1.",
           chartContext: `Underwater drawdown curve across ${n} closed bars on ${sym}.`,
           highlightRange: { startIndex: 0, endIndex: last, overlayFocus: "drawdown" },

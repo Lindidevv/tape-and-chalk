@@ -81,8 +81,9 @@ async function main() {
   console.log(
     `  OLS(20): Slope=${formatPct(snap.factors.ols20.beta[last])}/bar  R²=${formatNum(snap.factors.ols20.rsqr[last])}  Residual=${formatPct(snap.factors.ols20.resi[last])}`,
   );
+  const macdH = snap.indicators.macd.histogram[last];
   console.log(
-    `  Momentum: Wilder RSI(14)=${formatNum(snap.indicators.rsi14.values[last], 1)}  MACD Hist=${formatNum(snap.indicators.macd.histogram[last], 3)}  RSV(20)=${formatPct(snap.factors.rsv20[last], false)}`,
+    `  Momentum: Wilder RSI(14)=${formatNum(snap.indicators.rsi14.values[last], 1)}  MACD Hist=${macdH !== null ? `${macdH >= 0 ? "+" : "-"}${formatPrice(Math.abs(macdH))}` : "N/A"}  RSV(20)=${formatPct(snap.factors.rsv20[last], false)}`,
   );
   console.log(
     `  Vol/Flow: Realized Vol(20)=${formatPct(snap.indicators.realizedVol20[last], false)}  EWMA Vol=${formatPct(snap.indicators.ewmaVol[last], false)}  CORD20=${formatNum(snap.factors.cord20[last])}`,
@@ -138,13 +139,29 @@ async function main() {
       console.log(`  [${opt.id}] ${opt.label}`);
     }
     const raw = (
-      await rl.question("\nYour choice (a/b/c/d) or command (show progress, harder, easier, just tell me, save state, quit): ")
+      await rl.question("\nYour choice (a/b/c/d), command (show progress, harder, easier, just tell me, save state, resume from: <block>), or quit: ")
     ).trim();
     if (raw.toLowerCase() === "quit" || raw.toLowerCase() === "exit") break;
+
+    if (/^resume\s+from:/i.test(raw)) {
+      try {
+        tutor = transitionTutor(tutor, { type: "RESUME_STATE", serialized: raw }, snap);
+        console.log("\n" + tutor.messages[tutor.messages.length - 1].text);
+      } catch {
+        console.log("\nCould not parse saved state block. Check the TAPE_CHALK_STATE:: string and try again.");
+      }
+      continue;
+    }
 
     if (["show progress", "harder", "easier", "just tell me", "save state"].includes(raw.toLowerCase())) {
       tutor = transitionTutor(tutor, { type: "COMMAND", command: raw.toLowerCase() as "show progress" }, snap);
       console.log("\n" + tutor.messages[tutor.messages.length - 1].text);
+      continue;
+    }
+
+    const validIds = q.options.map((o) => o.id);
+    if (!validIds.includes(raw.toLowerCase())) {
+      console.log(`\nPlease enter one of [${validIds.join("/")}] or a tutor command.`);
       continue;
     }
 
