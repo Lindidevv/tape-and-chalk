@@ -1,18 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ILLUSTRATIVE_ALTMAN_SANDBOX } from "@/data/fixtures";
 import { loadMarketBars } from "@/data/providers";
+import { parseInterval } from "@/lib/interval";
 import { analyzeMarket } from "@/quant/engine";
-import type { Interval } from "@/quant/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const symbol = searchParams.get("symbol") || "BTC-USD";
-  const rawInterval = searchParams.get("interval") || "1d";
-  const interval: Interval =
-    rawInterval === "4h" || rawInterval === "1w" ? rawInterval : "1d";
+  const interval = parseInterval(searchParams.get("interval"), "1d");
   const forceFixture = searchParams.get("fixture") === "1";
+  const bypassCache = searchParams.get("refresh") === "1";
   const manualIvRaw = searchParams.get("iv");
   const manualImpliedVol =
     manualIvRaw && Number.isFinite(Number(manualIvRaw)) && Number(manualIvRaw) > 0
@@ -20,13 +19,14 @@ export async function GET(request: NextRequest) {
       : null;
 
   try {
-    const market = await loadMarketBars({ symbol, interval, forceFixture });
+    const market = await loadMarketBars({ symbol, interval, forceFixture, bypassCache });
     const benchmark =
       market.instrument.benchmarkSymbol !== market.instrument.symbol
         ? await loadMarketBars({
             symbol: market.instrument.benchmarkSymbol,
             interval: market.interval,
             forceFixture,
+            bypassCache,
           })
         : market;
 

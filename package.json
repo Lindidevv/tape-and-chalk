@@ -10,6 +10,8 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "oracle": "python oracle/generate_golden.py",
     "bot": "node --import tsx cli/bot.ts",
+    "scan": "node --import tsx cli/council-runner.ts --scan-only",
+    "council": "node --import tsx cli/council-runner.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,8 +1,9 @@
 import type { Bar, Interval, NormalizeResult, RawBar } from "./types";
 
 const INTERVAL_MS: Record<Interval, number> = {
-  "1d": 86_400_000,
+  "1h": 3_600_000,
   "4h": 4 * 3_600_000,
+  "1d": 86_400_000,
   "1w": 7 * 86_400_000,
 };
 

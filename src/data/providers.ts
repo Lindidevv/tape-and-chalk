@@ -12,8 +12,9 @@ interface CacheEntry {
 
 const MEMORY_CACHE = new Map<string, CacheEntry>();
 const IN_FLIGHT = new Map<string, Promise<LoadMarketResult>>();
-const MAX_CACHE_ENTRIES = 64;
+const MAX_CACHE_ENTRIES = 128;
 const TTL_MS = 120_000;
+const MIN_REFRESH_COOLDOWN_MS = 30_000; // prevents unauthenticated upstream DoS via ?refresh=1
 const STALE_WINDOW_MS = 900_000; // 15 min max stale serve window
 
 function setBoundedCache(key: string, entry: CacheEntry) {
@@ -34,26 +35,39 @@ function toBinanceSymbol(symbol: string): string {
 }
 
 function toBinanceInterval(interval: Interval): string {
+  if (interval === "1h") return "1h";
   if (interval === "4h") return "4h";
   if (interval === "1w") return "1w";
   return "1d";
 }
 
-async function fetchWithTimeout(url: string, timeoutMs = 6500): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "TapeAndChalkQuantBot/1.0 (Educational Research)",
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
-  } finally {
-    clearTimeout(timer);
+async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "TapeAndChalkQuantBot/1.0 (Educational Research)",
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+      if (res.ok || attempt === 1 || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
+        return res;
+      }
+      lastErr = new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 1) throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    await new Promise((r) => setTimeout(r, 450));
   }
+  throw lastErr instanceof Error ? lastErr : new Error("Upstream fetch failed");
 }
 
 async function fetchBinanceBars(symbol: string, interval: Interval): Promise<RawBar[]> {
@@ -98,6 +112,13 @@ export function isYahooBarComplete(params: {
   if (interval === "1w") {
     return barTsMs + 7 * 86_400_000 <= nowMs;
   }
+  if (interval === "1h") {
+    // US equities have a 30-minute final hourly bar (15:30-16:00 ET) that closes at regEndMs
+    if (regStartMs !== null && regEndMs !== null && barTsMs >= regStartMs - 60_000 && barTsMs < regEndMs) {
+      if (nowMs >= regEndMs) return true;
+    }
+    return barTsMs + 3_600_000 <= nowMs;
+  }
   if (regStartMs !== null && regEndMs !== null) {
     if (barTsMs < regStartMs - 3_600_000) {
       return true; // Prior session already closed
@@ -109,10 +130,10 @@ export function isYahooBarComplete(params: {
 
 async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBar[]> {
   if (interval === "4h") {
-    throw new Error("4h interval is supported for 24/7 crypto pairs; use 1d or 1w for equities.");
+    throw new Error("4h interval is supported for 24/7 crypto pairs; use 1h, 1d, or 1w for equities.");
   }
-  const yInterval = interval === "1w" ? "1wk" : "1d";
-  const range = interval === "1w" ? "5y" : "1y";
+  const yInterval = interval === "1w" ? "1wk" : interval === "1h" ? "60m" : "1d";
+  const range = interval === "1w" ? "5y" : interval === "1h" ? "1mo" : "1y";
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${yInterval}`;
   const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`Yahoo HTTP ${res.status}`);
@@ -164,6 +185,7 @@ export async function loadMarketBars(params: {
   symbol: string;
   interval?: Interval;
   forceFixture?: boolean;
+  bypassCache?: boolean;
 }): Promise<LoadMarketResult> {
   const instrument = resolveInstrument(params.symbol);
   // DATA-02 fix: Equities only support 1d and 1w cleanly; clamp 4h to 1d with explicit warning
@@ -195,7 +217,9 @@ export async function loadMarketBars(params: {
   }
 
   const cached = MEMORY_CACHE.get(cacheKey);
-  if (cached && cached.expiresAt > nowMs) {
+  const cacheAgeMs = cached ? nowMs - (cached.expiresAt - TTL_MS) : Infinity;
+  const allowBypass = Boolean(params.bypassCache) && cacheAgeMs >= MIN_REFRESH_COOLDOWN_MS;
+  if (!allowBypass && cached && cached.expiresAt > nowMs) {
     return {
       instrument,
       interval,

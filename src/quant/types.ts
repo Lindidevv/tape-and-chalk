@@ -1,5 +1,5 @@
 export type AssetClass = "equity" | "crypto" | "etf";
-export type Interval = "1d" | "4h" | "1w";
+export type Interval = "1h" | "4h" | "1d" | "1w";
 export type DataMode = "live" | "cached" | "fixture";
 
 export interface RawBar {

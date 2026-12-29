@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Search } from "lucide-react";
 import { useState } from "react";
+import { WatchlistOptions } from "@/components/WatchlistOptions";
 import { WATCHLIST } from "@/data/fixtures";
 import type { DataSourceInfo, Interval } from "@/quant/types";
 
@@ -17,6 +18,7 @@ interface TopNavProps {
 
 const NAV_ITEMS = [
   { href: "/", label: "Studio" },
+  { href: "/council", label: "Council" },
   { href: "/learn", label: "Learn" },
   { href: "/research", label: "Backtest" },
   { href: "/method", label: "Method" },
@@ -94,7 +96,7 @@ export function TopNav({
                 <Link
                   key={item.href}
                   href={
-                    symbol && item.href !== "/method"
+                    symbol && item.href !== "/method" && item.href !== "/council"
                       ? `${item.href}?symbol=${encodeURIComponent(symbol)}`
                       : item.href
                   }
@@ -124,16 +126,7 @@ export function TopNav({
                 }}
                 className="btn-instrument font-mono-num max-w-[168px] cursor-pointer pr-6 text-xs sm:max-w-none sm:pr-7"
               >
-                {WATCHLIST.map((w) => (
-                  <option key={w.symbol} value={w.symbol} className="bg-[#0c111b] text-[var(--ink)]">
-                    {w.symbol} · {w.name}
-                  </option>
-                ))}
-                {!WATCHLIST.some((w) => w.symbol === symbol) && (
-                  <option value="CUSTOM" className="bg-[#0c111b] text-[var(--ink)]">
-                    {symbol} (Custom)
-                  </option>
-                )}
+                <WatchlistOptions currentSymbol={symbol} />
               </select>
 
               <form onSubmit={handleCustomSubmit} className="flex items-center">
@@ -168,7 +161,7 @@ export function TopNav({
               role="group"
               aria-label="Timeframe"
             >
-              {(["1d", "1w"] as Interval[]).map((iv) => (
+              {(["1h", "1d", "1w"] as Interval[]).map((iv) => (
                 <button
                   key={iv}
                   type="button"

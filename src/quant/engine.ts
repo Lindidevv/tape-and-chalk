@@ -34,6 +34,7 @@ export function getAnnualizationFactor(assetClass: Instrument["assetClass"], int
   const daily = assetClass === "crypto" ? 365 : 252;
   if (interval === "1d") return daily;
   if (interval === "1w") return 52;
+  if (interval === "1h") return assetClass === "crypto" ? 365 * 24 : Math.round(252 * 6.5);
   return assetClass === "crypto" ? 365 * 6 : 252 * 2;
 }
 

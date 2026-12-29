@@ -1,0 +1,118 @@
+{
+  "text": "Tape & Chalk AI Council (Consensus 3/3 (Round 2)): META (Meta Platforms) LONG — Combined Confidence 71% | Google Gemini: 72%, Anthropic Claude: 66%, OpenAI Codex: 68%",
+  "blocks": [
+    {
+      "type": "header",
+      "text": {
+        "type": "plain_text",
+        "text": "AI Council: META LONG · 71% Combined Confidence",
+        "emoji": true
+      }
+    },
+    {
+      "type": "context",
+      "elements": [
+        {
+          "type": "mrkdwn",
+          "text": "*Status:* Consensus 3/3 (Round 2)  |  *Scanned:* 24 pairs (1d closed bars, LIVE)  |  *UTC:* `2026-12-29T23:00:24.142Z`"
+        }
+      ]
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "section",
+      "fields": [
+        {
+          "type": "mrkdwn",
+          "text": "*Recommended Pair*\n*META* (Meta Platforms · EQUITY)"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "*Setup Direction & Price*\n*LONG* · Last Close `$722.07`"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "*Combined 3-Model Confidence*\n*71%* _(Mean 69%, Spread 6)_"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "*Est. R:R & 14d Normal Swing*\n*2.39 : 1 (blended from entry midpoint)* · `±7.1%`"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "*Entry Zone*\n`$694.90 - $700.39`"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "*Invalidation & Target*\nStop `$670.03 (closed bar)`  →  Target `$744.64 - $782.79`"
+        }
+      ]
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*Individual AI Model Overall Confidence*\n• *Google Gemini* (`gemini-4-carbon-medium`): *72%* — META *LONG*\n• *Anthropic Claude* (`claude-opus-5-6`): *66%* — META *LONG*\n• *OpenAI Codex* (`gpt-6.3-astra`): *68%* — META *LONG* _(shifted from META WAIT 85%)_"
+      }
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*Technical Analysis*\n• *Google Gemini:* All three Council models independently converged on META as the sole Grade-A structural leader (Score 88/100, universe-best R² = 0.85, Slope β = 0.0083, MACD Hist +5.6547, Close $722.07 &gt; SMA(20) $681.52 &gt; SMA(50) $649.00) with identical invalidation ($670.03 closed bar) and targets ($744.64 - $782.79). I concede Claude's and Codex's critique of my Round 1 $722.07 spot tranche: with BB Width at the 70th percentile and price extended +5.95% (1.87x ATR of $21.68) above SMA(20), spot entry yields an inadequate 1.17:1 R:R to $782.79 and 0.43:1 to the $744.64 Ceiling. However, Codex's demand for a full retracement to static SMA(20) ($681.52 - $694.90) over-penalizes an R² = 0.85 Persistent Uptrend where SMA(20) ris…\n• *Anthropic Claude:* All three models choose META, which has the highest R²(20) at 0.85, a bullish stack ($722.07 &gt; SMA(20) $681.52 &gt; SMA(50) $649.00), and a MACD histogram of +5.6547. RSI at 63.0 and %B at 76.46% support momentum, but price is about 1.87 ATR above SMA(20), so the dispute is over entry price, not direction. I concede Codex's point: the top of my Round 1 zone ($712.00) offered only about 0.78 R:R to the $744.64 ceiling. The revised zone sits about 1.0-1.25 ATR below the close, joining Gemini's $700.39 pullback tranche to the top of Codex's zone at $694.90.\n• *OpenAI Codex:* I endorse the conditional META LONG consensus, retaining strict pullback discipline. META leads the universe with R² of 0.85, score 88/100, bullish SMA20/50 alignment and positive MACD histogram of 5.6547. RSI of 63.0 and Bollinger %B of 76.46% support continuation, although 70th-percentile bandwidth discourages chasing. The revised entry zone offers approximately 1.46-2.00:1 reward-to-risk to initial resistance and 2.71-3.53:1 to the extended target."
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*All Other Analysis (Risk, Regime, Macro & Sizing)*\n• *Google Gemini:* Incorporating Claude's multi-horizon critique, META's flat 60-bar return (-0.83%), active -7.14% drawdown, and modest 0.31 Sharpe confirm this is a medium-term recovery leg within a broader range rather than an uncontested secular breakout, warranting a confidence haircut from 78% to 72%. With 37.6% annualized volatility and a ±7.1% normal 14-day move (~$670.80 - $773.34 from last close), the $670.03 stop sits safely outside 14-day baseline noise while reaching $782.79 likely requires either a pullback entry cushion or multi-week follow-through. Given thin cross-asset breadth (4/24 bullish, 20 neutral) alongside range-bound SPY (R² = 0.00),…\n• *Anthropic Claude:* With half off at $744.64 and half at $782.79, R:R is about 2.1 from $700.39 and 2.7 from $694.90, if both targets are reached. Gemini's claim that the ±7.1% normal 14d move comfortably covers the +8.41% path to $782.79 is incorrect: the upper bound is about $773, so the runner needs an above-normal move or more time. Sharpe of 0.31, MaxDD of -28.79%, beta of 1.33, and only 4 of 24 pairs bullish justify small size and moderate confidence.\n• *OpenAI Codex:* Claude correctly identifies that the 8.41% advance required from the latest close to $782.79 exceeds the normal 14-day move of ±7.1%, contradicting Gemini's interpretation. Annualized volatility of 37.6%, Sharpe of 0.31, maximum drawdown of -28.79% and benchmark beta of 1.33 justify reduced conviction and exposure. Narrow breadth of 4/24 bullish instruments and META's negative 60-bar return of -0.83% reinforce the need for conditional execution.\n• *Position Sizing & Horizon:* Council-agreed 0.50% maximum equity risk to closed-bar invalidation and &lt;= 9.5% gross equity notional cap. _(5-14 trading days)_"
+      }
+    },
+    {
+      "type": "divider"
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*All Debate Modifications Agreed (17)*\n1. *[ADOPTED · entry-level · GEMINI]* Eliminate spot chasing and restrict execution to resting limit orders within $694.90 - $706.00 (no fills above $706.00); if META breaks $744.64 first without pulling back into the zone, cancel orders and remain flat (WAIT). — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n2. *[ADOPTED · position-sizing · GEMINI]* Adopt Claude's and Codex's strict 0.50% maximum portfolio equity risk cap AND cap position notional at &lt;= 9.5% of equity (~4.34% - 5.09% stop distance to $670.03) to preserve a built-in slippage buffer for overnight gaps below the closed-bar stop. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n3. *[ADOPTED · invalidation · GEMINI]* Exit 100% on a daily closed bar below $670.03 with zero averaging down and no stop widening. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n4. *[ADOPTED · invalidation · GEMINI]* Take 50% profit at the $744.64 20-bar Ceiling, move the closed-bar stop on the remaining 50% to breakeven, target $782.79 on the runner, and enforce Claude's 14-bar time stop to reassess if $744.64 has not been reached. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n5. *[ADOPTED · position-sizing · GEMINI]* Prohibit concurrent high-beta long exposure in PLTR (Beta 1.83) alongside META (Beta 1.33) and require a pre-entry earnings/macro calendar check since event dates are absent from the quantitative dossier. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n6. *[ADOPTED · entry-level · CLAUDE]* Treat this as a conditional LONG: stay flat at $722.07, which honors Codex's WAIT, and place limits only at $694.90-$700.39. Do not chase above $700.39. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n7. *[ADOPTED · entry-level · CLAUDE]* Split the entry, with half at $700.39 and half at $694.90. The blended fill of about $697.65 gives about 1.7 R:R to $744.64 and 3.1 to $782.79. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n8. *[ADOPTED · entry-level · CLAUDE]* Cancel unfilled orders if META closes below SMA(20) at $681.52 or the MACD histogram turns negative. Recalculate all levels if there is no fill within 5 bars. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n9. *[ADOPTED · position-sizing · CLAUDE]* Cap planned risk at 0.5% of equity and notional at 10%. At a $700.39 fill, the stop distance is about 4.3%, so planned risk is about 0.43% before gap slippage. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_"
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*All Debate Modifications Agreed (17)* _(cont.)_\n10. *[ADOPTED · invalidation · CLAUDE]* Exit on a daily close below $670.03, with no averaging down beyond the two planned tranches and no widening of the stop. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n11. *[ADOPTED · entry-level · CLAUDE]* Take half off at $744.64, move the remaining stop to breakeven, and hold for $782.79. Reassess after 14 bars, and check the earnings and macro calendar before entry because the dossier has no event data. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n12. *[ADOPTED · entry-level · CODEX]* Approve a conditional LONG only between $694.90 and $700.39, with no immediate market entry and no chasing above the upper boundary. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n13. *[ADOPTED · entry-level · CODEX]* Require a bullish daily reversal within the entry zone, continued positive MACD histogram and a close above SMA20 before execution. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n14. *[ADOPTED · position-sizing · CODEX]* Cap planned portfolio risk at 0.5% and gross position exposure at 10% of equity, reducing exposure further to accommodate gap risk. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n15. *[ADOPTED · invalidation · CODEX]* Exit following a daily close below $670.03 with no averaging down or stop widening. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n16. *[ADOPTED · invalidation · CODEX]* Take 50% profit at $744.64, raise the remaining stop to breakeven and pursue $782.79 following breakout confirmation. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n17. *[ADOPTED · entry-level · CODEX]* Reassess after 14 closed bars if the first target remains unreached. Remain flat if entry confirmation never occurs. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_"
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*Strongest Remaining Risk / Dissent:*\n> Momentum runaway / non-fill risk: In an R² = 0.85 trend, META may push directly from $722.07 through the $744.64 Ceiling without retracing 0.74x - 1.25x ATR into $694.90 - $706.00, leaving resting limit orders unfilled."
+      }
+    },
+    {
+      "type": "context",
+      "elements": [
+        {
+          "type": "mrkdwn",
+          "text": "Confidence formula: `mean(72, 66, 68) = 69 · +2 agreement · =&gt; 71% (ceiling 95%)`"
+        },
+        {
+          "type": "mrkdwn",
+          "text": "<http://127.0.0.1:4410/council|Open Live Council Desk>  ·  <http://127.0.0.1:4410/?symbol=META|Inspect META Chart>  ·  _Educational quantitative research, not financial advice._"
+        }
+      ]
+    }
+  ]
+}

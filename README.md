@@ -22,7 +22,7 @@ npm run dev
 
 Open `http://localhost:3038` (or `npm run build && npm run start` for production).
 
-### CLI Bot & Interactive Socratic Tutor
+### CLI Bot, Live 24-Pair Scanner & 3-Model AI Council
 
 ```bash
 # Analyze live crypto (Binance) or stocks (Yahoo Finance)
@@ -32,14 +32,26 @@ npm run bot -- NVDA
 # Interactive Socratic coaching loop on the current chart
 npm run bot -- BTC-USD --teach
 
+# Scan all 24 curated crypto, stock & ETF pairs live (1d or 1h closed bars)
+npm run scan
+npm run scan -- --interval=1h
+
+# Run a live multi-round 3-Model AI Council debate (Gemini + Claude Opus 5.6 + GPT-6.3 Astra)
+# Produces data/council/latest.json, Slack Block Kit JSON, Markdown & optional email digest
+npm run council
+npm run council -- --interval=1h --max-rounds=3
+
 # Deterministic offline mode or machine-readable JSON
 npm run bot -- ETH-USD --fixture
 npm run bot -- AAPL --json
 ```
 
+Copy `.env.local.example` to `.env.local` and set `SLACK_WEBHOOK_URL` (or `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID`) to auto-post every hourly council agreement directly to your Slack channel, and optionally `RESEND_API_KEY` + `COUNCIL_EMAIL_TO` for email digests.
+
 ### Routes
 
-- `/` — **Operate Workbench**: live chart canvas, overlays, sub-panes, claim-to-evidence highlighting, 14D GBM volatility cone, straddle & Altman `Z''` tabs.
+- `/` — **Studio Workbench**: live 24-pair + custom-ticker chart canvas (`1h`, `1d`, `1w`), hourly live auto-refresh, Beginner Guide default + 1-click Quant Details toggle, 4-Step Guided Chart Tour, and latest 3-Model Council consensus strip.
+- `/council` — **AI Council & 24-Pair Scanner**: 3-model consensus verdict, individual + calibrated combined confidence scores, full technical + risk/macro analysis, round-by-round modifications ledger, Slack Block Kit / Markdown copy tools, and hourly-refreshing 24-pair + custom-ticker scanner.
 - `/learn` — **Socratic Studio**: diagnostic placement, 7-subskill mastery map, indicator masking, 10-bar replay curtain, devil's advocate checks, save/resume state.
 - `/research` — **Research Lab**: causal next-open (`close[t] -> open[t+1]`) walk-forward backtester with fee/slippage friction, `product` vs. `sum` curves, Time-Series IC & Spearman Rank IC.
 - `/method` — **Method Fieldbook**: transparent equations, conventions, and documented upstream pitfall audit.

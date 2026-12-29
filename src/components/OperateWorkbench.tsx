@@ -10,21 +10,25 @@ import {
   Calculator,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Compass,
   FlaskConical,
   HelpCircle,
+  RefreshCw,
   Search,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Users,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChartCanvas } from "@/components/ChartCanvas";
 import { CinematicHeroStage } from "@/components/CinematicHeroStage";
 import { TopNav } from "@/components/TopNav";
+import { WatchlistOptions } from "@/components/WatchlistOptions";
 import { CountUp } from "@/components/react-bits/CountUp";
 import { DecryptedText } from "@/components/react-bits/DecryptedText";
 import { SpotlightSurface } from "@/components/react-bits/SpotlightSurface";
@@ -32,7 +36,9 @@ import { WATCHLIST } from "@/data/fixtures";
 import { scrollToTarget } from "@/engine";
 import { prefersReducedMotion } from "@/engine/env";
 import { GUIDE_SWATCH_COLOR, getMeterVisuals, getMoodColor } from "@/lib/tone";
+import { useHourlyRefresh } from "@/lib/useHourlyRefresh";
 import { buildBeginnerBrief, type ChartGuideId } from "@/quant/beginner";
+import type { CouncilReport } from "@/quant/council";
 import {
   formatNum as fmtNum,
   formatPct as fmtPct,
@@ -40,12 +46,13 @@ import {
   formatPriceInput,
 } from "@/quant/format";
 import { computeStraddleBreakevens } from "@/quant/jpm-models";
-import type { AnalysisSnapshot, EvidenceClaim, Interval } from "@/quant/types";
+import type { AnalysisSnapshot, AssetClass, EvidenceClaim, Interval } from "@/quant/types";
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface OperateWorkbenchProps {
   initialSnapshot: AnalysisSnapshot;
+  initialCouncil?: CouncilReport | null;
 }
 
 const GUIDE_TO_OVERLAY_FOCUS: Record<
@@ -60,10 +67,12 @@ const GUIDE_TO_OVERLAY_FOCUS: Record<
   rsi: undefined, // do not lock sub-pane when user switches MACD/Volume/Drop %
 };
 
-export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
+export function OperateWorkbench({ initialSnapshot, initialCouncil = null }: OperateWorkbenchProps) {
   const [snapshot, setSnapshot] = useState<AnalysisSnapshot>(initialSnapshot);
+  const [council, setCouncil] = useState<CouncilReport | null>(initialCouncil);
   const [symbol, setSymbol] = useState(initialSnapshot.instrument.symbol);
   const [interval, setInterval] = useState<Interval>(initialSnapshot.interval);
+  const [pairCategory, setPairCategory] = useState<"all" | AssetClass>("all");
   const [mobileTicker, setMobileTicker] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -138,7 +147,12 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
   }, [snapshot.id, snapshot.bars]);
 
   const fetchSnapshot = useCallback(
-    async (nextSymbol: string, nextInterval: Interval, ivDecimal?: number | null) => {
+    async (
+      nextSymbol: string,
+      nextInterval: Interval,
+      ivDecimal?: number | null,
+      forceFresh = false,
+    ) => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -150,6 +164,7 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
           interval: nextInterval,
         });
         if (ivDecimal && ivDecimal > 0) qs.set("iv", String(ivDecimal));
+        if (forceFresh) qs.set("refresh", "1");
         const res = await fetch(`/api/analyze?${qs.toString()}`, { signal: ctrl.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as AnalysisSnapshot;
@@ -168,6 +183,25 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
     },
     [],
   );
+
+  const hourly = useHourlyRefresh(async () => {
+    const parsedIv = manualIvPct ? Number(manualIvPct) / 100 : null;
+    await fetchSnapshot(symbol, interval, parsedIv, true);
+    try {
+      const cRes = await fetch("/api/council");
+      if (cRes.ok) {
+        const cData = (await cRes.json()) as { report: CouncilReport | null };
+        if (cData.report) setCouncil(cData.report);
+      }
+    } catch {
+      // keep existing council state if refresh fails transiently
+    }
+  }, true);
+
+  const visibleWatchlist = useMemo(() => {
+    if (pairCategory === "all") return WATCHLIST;
+    return WATCHLIST.filter((w) => w.assetClass === pairCategory);
+  }, [pairCategory]);
 
   const lastIdx = snapshot.bars.length - 1;
   const prevClose = snapshot.bars[Math.max(0, lastIdx - 1)]?.close ?? lastClose;
@@ -258,20 +292,11 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
                 }}
                 className="btn-instrument font-mono-num min-w-0 flex-1 text-xs"
               >
-                {WATCHLIST.map((w) => (
-                  <option key={w.symbol} value={w.symbol} className="bg-[#0d121c] text-[var(--ink)]">
-                    {w.symbol} · {w.name}
-                  </option>
-                ))}
-                {!WATCHLIST.some((w) => w.symbol === symbol) && (
-                  <option value="CUSTOM" className="bg-[#0d121c] text-[var(--ink)]">
-                    {symbol} (Custom)
-                  </option>
-                )}
+                <WatchlistOptions currentSymbol={symbol} />
               </select>
 
               <div className="flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-0.5">
-                {(["1d", "1w"] as Interval[]).map((iv) => (
+                {(["1h", "1d", "1w"] as Interval[]).map((iv) => (
                   <button
                     key={iv}
                     type="button"
@@ -323,71 +348,179 @@ export function OperateWorkbench({ initialSnapshot }: OperateWorkbenchProps) {
             </div>
           </section>
 
-          {/* Quick-Pick Asset Pills + Mode Toggle Bar */}
-          <section className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Popular assets">
-              {WATCHLIST.map((item) => {
-                const active = item.symbol === symbol;
-                return (
-                  <button
-                    key={item.symbol}
-                    type="button"
-                    onClick={() => fetchSnapshot(item.symbol, interval)}
-                    data-active={active ? "true" : "false"}
-                    className="btn-instrument font-mono-num text-xs"
-                  >
-                    <span>{item.symbol}</span>
-                    <span className="hidden text-[var(--muted)] lg:inline">{item.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Beginner Guide vs Quant Details Segmented Pill */}
-              <div
-                className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-1"
-                role="group"
-                aria-label="Explanation depth"
-              >
+          {/* Live 3-Model AI Council Consensus Strip */}
+          {council && (
+            <section
+              aria-label="Latest 3-Model AI Council pick"
+              className="glass-panel mb-5 flex flex-wrap items-center justify-between gap-4 border-[var(--accent)]/25 px-4 py-3.5 sm:px-5"
+            >
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--positive-soft)] px-3 py-1 font-mono-num text-[11px] font-semibold text-[var(--positive)]">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    3-MODEL COUNCIL:{" "}
+                    {council.consensus.recommendedPair.symbol}{" "}
+                    {council.consensus.recommendedPair.direction} ·{" "}
+                    {council.consensus.combinedConfidence}%
+                  </span>
+                </span>
+                <span className="font-mono-num text-xs text-[var(--muted)]">
+                  {council.seats
+                    .map((s) => `${s.seatId.toUpperCase()} ${s.confidence}%`)
+                    .join(" · ")}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setViewMode("beginner")}
-                  data-active={viewMode === "beginner" ? "true" : "false"}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[var(--muted)] transition-all data-[active=true]:bg-[var(--accent)] data-[active=true]:font-semibold data-[active=true]:text-[var(--accent-ink)]"
+                  onClick={() =>
+                    fetchSnapshot(council.consensus.recommendedPair.symbol, interval)
+                  }
+                  className="btn-instrument text-xs"
                 >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Beginner Guide</span>
+                  <span>Chart {council.consensus.recommendedPair.symbol}</span>
                 </button>
+                <Link
+                  href="/council"
+                  prefetch={false}
+                  className="btn-primary px-3.5 py-2 text-xs"
+                >
+                  <span>Full Debate &amp; 24-Pair Scanner</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {/* Quick-Pick Asset Pills + Hourly Auto-Refresh + Mode Toggle Bar */}
+          <section className="mb-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                className="flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--well)] p-1"
+                role="group"
+                aria-label="Trading pair category"
+              >
+                {(
+                  [
+                    ["all", `All (${WATCHLIST.length})`],
+                    ["crypto", `Crypto (${WATCHLIST.filter((w) => w.assetClass === "crypto").length})`],
+                    ["equity", `Stocks (${WATCHLIST.filter((w) => w.assetClass === "equity").length})`],
+                    ["etf", `ETFs (${WATCHLIST.filter((w) => w.assetClass === "etf").length})`],
+                  ] as Array<["all" | AssetClass, string]>
+                ).map(([cat, label]) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPairCategory(cat)}
+                    data-active={pairCategory === cat ? "true" : "false"}
+                    className="min-h-[30px] rounded-full px-3 text-xs text-[var(--muted)] transition-colors hover:text-[var(--ink)] data-[active=true]:bg-[var(--surface-raised)] data-[active=true]:font-semibold data-[active=true]:text-[var(--ink)]"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => hourly.setAutoRefresh((v) => !v)}
+                  data-active={hourly.autoRefresh ? "true" : "false"}
+                  className="btn-instrument font-mono-num text-xs"
+                  title="Automatically refreshes live market data every 60 minutes"
+                >
+                  <Clock className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  <span>
+                    1h Refresh {hourly.autoRefresh ? hourly.countdownLabel : "Paused"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void hourly.triggerNow()}
+                  disabled={loading}
+                  aria-label="Refresh live market data now"
+                  className="btn-instrument text-xs disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 text-[var(--accent-cyan)] ${loading ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Trading pairs"
+              >
+                {visibleWatchlist.map((item) => {
+                  const active = item.symbol === symbol;
+                  return (
+                    <button
+                      key={item.symbol}
+                      type="button"
+                      onClick={() => {
+                        hourly.resetTimer();
+                        fetchSnapshot(item.symbol, interval);
+                      }}
+                      data-active={active ? "true" : "false"}
+                      title={`${item.symbol} · ${item.name}`}
+                      className="btn-instrument font-mono-num px-3 py-1.5 text-xs"
+                    >
+                      <span>{item.symbol}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {/* Beginner Guide vs Quant Details Segmented Pill */}
+                <div
+                  className="inline-flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-1"
+                  role="group"
+                  aria-label="Explanation depth"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("beginner")}
+                    data-active={viewMode === "beginner" ? "true" : "false"}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[var(--muted)] transition-all data-[active=true]:bg-[var(--accent)] data-[active=true]:font-semibold data-[active=true]:text-[var(--accent-ink)]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Beginner Guide</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode("quant");
+                      setTourStepIdx(null);
+                    }}
+                    data-active={viewMode === "quant" ? "true" : "false"}
+                    className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[var(--muted)] transition-all data-[active=true]:bg-[var(--surface-raised)] data-[active=true]:text-[var(--ink)]"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Quant Details</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
-                    setViewMode("quant");
-                    setTourStepIdx(null);
+                    if (tourStepIdx !== null) {
+                      setTourStepIdx(null);
+                    } else {
+                      startGuidedTour();
+                    }
                   }}
-                  data-active={viewMode === "quant" ? "true" : "false"}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3.5 text-xs font-medium text-[var(--muted)] transition-all data-[active=true]:bg-[var(--surface-raised)] data-[active=true]:text-[var(--ink)]"
+                  data-active={tourStepIdx !== null ? "true" : "false"}
+                  className="btn-instrument text-xs"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Quant Details</span>
+                  <Compass className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
+                  <span>{tourStepIdx !== null ? "Exit Chart Tour" : "4-Step Guided Tour"}</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (tourStepIdx !== null) {
-                    setTourStepIdx(null);
-                  } else {
-                    startGuidedTour();
-                  }
-                }}
-                data-active={tourStepIdx !== null ? "true" : "false"}
-                className="btn-instrument text-xs"
-              >
-                <Compass className="h-3.5 w-3.5 text-[var(--accent-cyan)]" aria-hidden="true" />
-                <span>{tourStepIdx !== null ? "Exit Chart Tour" : "4-Step Guided Tour"}</span>
-              </button>
             </div>
           </section>
 

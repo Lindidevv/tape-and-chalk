@@ -5,6 +5,8 @@ node_modules/
 .shots-v3/
 .vercel/
 .env*.local
+data/council/history/
+data/council/tmp/
 coverage/
 *.log
 *.tsbuildinfo

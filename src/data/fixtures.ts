@@ -1,14 +1,33 @@
 import type { AltmanInputs, Bar, Instrument, Interval } from "../quant/types";
 
 export const WATCHLIST: Instrument[] = [
+  // Crypto (10 liquid pairs via Binance Public Vision)
   { symbol: "BTC-USD", name: "Bitcoin", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
   { symbol: "ETH-USD", name: "Ethereum", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
   { symbol: "SOL-USD", name: "Solana", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "BNB-USD", name: "BNB", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "XRP-USD", name: "XRP", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "ADA-USD", name: "Cardano", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "AVAX-USD", name: "Avalanche", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "LINK-USD", name: "Chainlink", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "DOGE-USD", name: "Dogecoin", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  { symbol: "SUI-USD", name: "Sui", assetClass: "crypto", benchmarkSymbol: "BTC-USD", currency: "USD" },
+  // US Equities (11 liquid names via Yahoo Finance)
   { symbol: "NVDA", name: "NVIDIA Corp.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Semiconductors" },
   { symbol: "AAPL", name: "Apple Inc.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Consumer Technology" },
   { symbol: "MSFT", name: "Microsoft Corp.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Enterprise Software" },
   { symbol: "TSLA", name: "Tesla Inc.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Automotive & Energy" },
+  { symbol: "AMD", name: "Advanced Micro Devices", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Semiconductors" },
+  { symbol: "META", name: "Meta Platforms", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Digital Platforms" },
+  { symbol: "AMZN", name: "Amazon.com Inc.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Cloud & Commerce" },
+  { symbol: "GOOGL", name: "Alphabet Inc.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Search & AI" },
+  { symbol: "NFLX", name: "Netflix Inc.", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Streaming Media" },
+  { symbol: "COIN", name: "Coinbase Global", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Crypto Infrastructure" },
+  { symbol: "PLTR", name: "Palantir Technologies", assetClass: "equity", benchmarkSymbol: "SPY", currency: "USD", sector: "Data & Defense AI" },
+  // Macro ETFs & Commodities (3 liquid benchmarks via Yahoo Finance)
   { symbol: "SPY", name: "SPDR S&P 500 ETF", assetClass: "etf", benchmarkSymbol: "SPY", currency: "USD" },
+  { symbol: "QQQ", name: "Invesco QQQ Trust", assetClass: "etf", benchmarkSymbol: "SPY", currency: "USD" },
+  { symbol: "GLD", name: "SPDR Gold Shares", assetClass: "etf", benchmarkSymbol: "SPY", currency: "USD" },
 ];
 
 const KNOWN_ETFS = new Set(["SPY", "QQQ", "IWM", "DIA", "VTI", "VOO", "GLD", "SLV", "TLT", "XLK", "XLF", "ARKK"]);
@@ -95,22 +114,53 @@ export function generateDeterministicFixtureBars(
     "BTC-USD": { start: 42_500, vol: 0.024, seed: 101, tailBias: 0.0038 },
     "ETH-USD": { start: 2_680, vol: 0.029, seed: 202, tailBias: -0.0012 },
     "SOL-USD": { start: 138, vol: 0.038, seed: 303, tailBias: 0.0045 },
+    "BNB-USD": { start: 590, vol: 0.022, seed: 311, tailBias: 0.0029 },
+    "XRP-USD": { start: 2.15, vol: 0.036, seed: 319, tailBias: 0.0031 },
+    "ADA-USD": { start: 0.78, vol: 0.034, seed: 327, tailBias: -0.0015 },
+    "AVAX-USD": { start: 34.5, vol: 0.041, seed: 335, tailBias: 0.0026 },
+    "LINK-USD": { start: 18.4, vol: 0.033, seed: 343, tailBias: 0.0041 },
+    "DOGE-USD": { start: 0.24, vol: 0.046, seed: 351, tailBias: -0.0021 },
+    "SUI-USD": { start: 3.1, vol: 0.044, seed: 359, tailBias: 0.0049 },
     NVDA: { start: 118, vol: 0.026, seed: 404, tailBias: 0.0042 },
     AAPL: { start: 214, vol: 0.013, seed: 505, tailBias: 0.0011 },
     MSFT: { start: 418, vol: 0.014, seed: 606, tailBias: 0.0016 },
     TSLA: { start: 242, vol: 0.034, seed: 707, tailBias: -0.0035 },
+    AMD: { start: 146, vol: 0.028, seed: 715, tailBias: 0.0022 },
+    META: { start: 585, vol: 0.02, seed: 723, tailBias: 0.0032 },
+    AMZN: { start: 208, vol: 0.018, seed: 731, tailBias: 0.0027 },
+    GOOGL: { start: 182, vol: 0.017, seed: 739, tailBias: 0.0019 },
+    NFLX: { start: 860, vol: 0.021, seed: 747, tailBias: 0.0034 },
+    COIN: { start: 245, vol: 0.042, seed: 755, tailBias: -0.0028 },
+    PLTR: { start: 68, vol: 0.037, seed: 763, tailBias: 0.0048 },
     SPY: { start: 562, vol: 0.009, seed: 808, tailBias: 0.0012 },
+    QQQ: { start: 492, vol: 0.012, seed: 816, tailBias: 0.0018 },
+    GLD: { start: 248, vol: 0.0085, seed: 824, tailBias: 0.0021 },
   };
   let hash = 777;
   for (let i = 0; i < symbol.length; i++) hash = (hash * 31 + symbol.charCodeAt(i)) >>> 0;
   const cfg = seedMap[symbol.toUpperCase()] ?? { start: 100, vol: 0.02, seed: hash, tailBias: 0.0018 };
 
   const stepMs =
-    interval === "1w" ? 7 * 86_400_000 : interval === "4h" ? 4 * 3_600_000 : 86_400_000;
-  const volScale = interval === "1w" ? Math.sqrt(5) : interval === "4h" ? 1 / Math.sqrt(6) : 1;
+    interval === "1w"
+      ? 7 * 86_400_000
+      : interval === "4h"
+        ? 4 * 3_600_000
+        : interval === "1h"
+          ? 3_600_000
+          : 86_400_000;
+  const volScale =
+    interval === "1w"
+      ? Math.sqrt(5)
+      : interval === "4h"
+        ? 1 / Math.sqrt(6)
+        : interval === "1h"
+          ? 1 / Math.sqrt(24)
+          : 1;
   const barVol = cfg.vol * volScale;
 
-  const rand = seededRng(cfg.seed + (interval === "1w" ? 17 : interval === "4h" ? 31 : 0));
+  const rand = seededRng(
+    cfg.seed + (interval === "1w" ? 17 : interval === "4h" ? 31 : interval === "1h" ? 47 : 0),
+  );
   const bars: Bar[] = [];
   const endDay = Date.UTC(2026, 11, 27);
   let price = cfg.start;
@@ -185,7 +235,9 @@ export function resolveInstrument(rawSymbol: string): Instrument {
   const isCrypto =
     sym.endsWith("-USD") ||
     sym.endsWith("USDT") ||
-    /^(BTC|ETH|SOL|BNB|XRP|ADA|DOGE|AVAX|PEPE|SHIB|LINK|DOT)$/i.test(sym);
+    /^(BTC|ETH|SOL|BNB|XRP|ADA|DOGE|AVAX|PEPE|SHIB|LINK|DOT|SUI|ARB|OP|LTC|UNI|AAVE|NEAR|ATOM)$/i.test(
+      sym,
+    );
   const normalizedSym = isCrypto
     ? sym.endsWith("USDT")
       ? `${sym.slice(0, -4)}-USD`
@@ -193,6 +245,9 @@ export function resolveInstrument(rawSymbol: string): Instrument {
         ? sym
         : `${sym}-USD`
     : sym;
+
+  const normalizedWatchlistHit = WATCHLIST.find((w) => w.symbol === normalizedSym);
+  if (normalizedWatchlistHit) return normalizedWatchlistHit;
 
   return {
     symbol: normalizedSym,
