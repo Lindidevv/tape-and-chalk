@@ -1,11 +1,11 @@
 {
-  "text": "Tape & Chalk AI Council (Consensus 3/3 (Round 2)): META (Meta Platforms) LONG — Combined Confidence 71% | Google Gemini: 72%, Anthropic Claude: 66%, OpenAI Codex: 68%",
+  "text": "Tape & Chalk AI Council (Consensus 3/3 (Round 2)): LINK-USD (Chainlink) SHORT — Combined Confidence 63% | Google Gemini: 72%, Anthropic Claude: 67%, OpenAI Codex: 68%",
   "blocks": [
     {
       "type": "header",
       "text": {
         "type": "plain_text",
-        "text": "AI Council: META LONG · 71% Combined Confidence",
+        "text": "AI Council: LINK-USD SHORT · 63% Combined Confidence",
         "emoji": true
       }
     },
@@ -14,7 +14,7 @@
       "elements": [
         {
           "type": "mrkdwn",
-          "text": "*Status:* Consensus 3/3 (Round 2)  |  *Scanned:* 24 pairs (1d closed bars, LIVE)  |  *UTC:* `2026-12-29T23:00:24.142Z`"
+          "text": "*Status:* Consensus 3/3 (Round 2)  |  *Scanned:* 24 pairs (1h closed bars, LIVE)  |  *UTC:* `2026-12-30T01:35:35.756Z`"
         }
       ]
     },
@@ -26,27 +26,27 @@
       "fields": [
         {
           "type": "mrkdwn",
-          "text": "*Recommended Pair*\n*META* (Meta Platforms · EQUITY)"
+          "text": "*Recommended Pair*\n*LINK-USD* (Chainlink · CRYPTO)"
         },
         {
           "type": "mrkdwn",
-          "text": "*Setup Direction & Price*\n*LONG* · Last Close `$722.07`"
+          "text": "*Setup Direction & Price*\n*SHORT* · Last Close `$7.42`"
         },
         {
           "type": "mrkdwn",
-          "text": "*Combined 3-Model Confidence*\n*71%* _(Mean 69%, Spread 6)_"
+          "text": "*Combined 3-Model Confidence*\n*63%* _(Mean 69%, Spread 5)_"
         },
         {
           "type": "mrkdwn",
-          "text": "*Est. R:R & 14d Normal Swing*\n*2.39 : 1 (blended from entry midpoint)* · `±7.1%`"
+          "text": "*Est. R:R & 14d Normal Swing*\n*4.58 : 1 (blended from entry midpoint)* · `±6.4%`"
         },
         {
           "type": "mrkdwn",
-          "text": "*Entry Zone*\n`$694.90 - $700.39`"
+          "text": "*Entry Zone*\n`$7.47 - $7.50`"
         },
         {
           "type": "mrkdwn",
-          "text": "*Invalidation & Target*\nStop `$670.03 (closed bar)`  →  Target `$744.64 - $782.79`"
+          "text": "*Invalidation & Target*\nStop `$7.58 (closed bar)`  →  Target `$6.95 - $7.15`"
         }
       ]
     },
@@ -57,7 +57,7 @@
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*Individual AI Model Overall Confidence*\n• *Google Gemini* (`gemini-4-carbon-medium`): *72%* — META *LONG*\n• *Anthropic Claude* (`claude-opus-5-6`): *66%* — META *LONG*\n• *OpenAI Codex* (`gpt-6.3-astra`): *68%* — META *LONG* _(shifted from META WAIT 85%)_"
+        "text": "*Individual AI Model Overall Confidence*\n• *Google Gemini* (`gemini-4-carbon-medium`): *72%* — LINK-USD *SHORT* _(shifted from AVAX-USD SHORT 86%)_\n• *Anthropic Claude* (`claude-opus-5-6`): *67%* — LINK-USD *SHORT*\n◦ *OpenAI Codex* (`claude-sonnet-5-6 (labeled fallback for Codex)`): *68%* — LINK-USD *SHORT*"
       }
     },
     {
@@ -67,14 +67,14 @@
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*Technical Analysis*\n• *Google Gemini:* All three Council models independently converged on META as the sole Grade-A structural leader (Score 88/100, universe-best R² = 0.85, Slope β = 0.0083, MACD Hist +5.6547, Close $722.07 &gt; SMA(20) $681.52 &gt; SMA(50) $649.00) with identical invalidation ($670.03 closed bar) and targets ($744.64 - $782.79). I concede Claude's and Codex's critique of my Round 1 $722.07 spot tranche: with BB Width at the 70th percentile and price extended +5.95% (1.87x ATR of $21.68) above SMA(20), spot entry yields an inadequate 1.17:1 R:R to $782.79 and 0.43:1 to the $744.64 Ceiling. However, Codex's demand for a full retracement to static SMA(20) ($681.52 - $694.90) over-penalizes an R² = 0.85 Persistent Uptrend where SMA(20) ris…\n• *Anthropic Claude:* All three models choose META, which has the highest R²(20) at 0.85, a bullish stack ($722.07 &gt; SMA(20) $681.52 &gt; SMA(50) $649.00), and a MACD histogram of +5.6547. RSI at 63.0 and %B at 76.46% support momentum, but price is about 1.87 ATR above SMA(20), so the dispute is over entry price, not direction. I concede Codex's point: the top of my Round 1 zone ($712.00) offered only about 0.78 R:R to the $744.64 ceiling. The revised zone sits about 1.0-1.25 ATR below the close, joining Gemini's $700.39 pullback tranche to the top of Codex's zone at $694.90.\n• *OpenAI Codex:* I endorse the conditional META LONG consensus, retaining strict pullback discipline. META leads the universe with R² of 0.85, score 88/100, bullish SMA20/50 alignment and positive MACD histogram of 5.6547. RSI of 63.0 and Bollinger %B of 76.46% support continuation, although 70th-percentile bandwidth discourages chasing. The revised entry zone offers approximately 1.46-2.00:1 reward-to-risk to initial resistance and 2.71-3.53:1 to the extended target."
+        "text": "*Technical Analysis*\n• *Google Gemini:* Conceding to the emerging 3/3 council consensus on LINK-USD SHORT after cross-examining Claude and Codex's structural floor arguments: although AVAX-USD has slightly higher 20-bar trend smoothness (R² = 0.90 vs. LINK's 0.87), AVAX closes only ~0.74x ATR ($0.03) above its $5.48 20-bar floor, whereas LINK-USD ($7.42) sits ~1.18x ATR ($0.08, with ATR(14) = $0.0677) above its $7.34 floor with slightly more RSI headroom (40.1 vs. 38.7) and a steeper downward slope (β = -0.0020 vs. -0.0013). Multi-horizon alignment on LINK-USD is cleanly bearish across 20-bar (-3.84%) and 60-bar (-5.85%) windows, with Last Close ($7.42) trading below both SMA(20) ($7.51) and SMA(50) ($7.53) and MACD histogram negative at -0.0084. Bo…\n• *Anthropic Claude:* I concede the entry to Codex: my $7.42 fill risked $0.16 to make only $0.08 before the $7.34 floor, while a $7.49 fill risks $0.09 for $0.15 to the floor (about 1.7:1) and $0.54 to $6.95 (6:1). The structure still supports a short, with R² 0.87, slope -0.0020, price below SMA(20) $7.51 and SMA(50) $7.53, MACD histogram -0.0084 and RSI 40.1. Gemini is right that AVAX is the smoother trend (R² 0.90 vs 0.87), but the gap is small. At the midpoint of Gemini's own entry zone ($5.535), AVAX offers about 3.7:1 to $5.26, against 6:1 for LINK at $7.49.\n• *OpenAI Codex:* I am keeping LINK: R² 0.87, price below SMA(20) $7.51 and SMA(50) $7.53, MACD histogram -0.0084 and RSI 40.1 support trend continuation without an oversold reading. Gemini is right that AVAX is smoother (R² 0.90), but at $5.51 it is only about 0.7 ATR above its $5.48 floor, while LINK at $7.42 is about 1.2 ATR above $7.34. I accept a lower entry bound of $7.45 as a compromise with Claude: a $7.475 midpoint fill risks $0.105 to make $0.325 to $7.15 (about 3.1:1) or $0.525 to $6.95 (about 5:1)."
       }
     },
     {
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*All Other Analysis (Risk, Regime, Macro & Sizing)*\n• *Google Gemini:* Incorporating Claude's multi-horizon critique, META's flat 60-bar return (-0.83%), active -7.14% drawdown, and modest 0.31 Sharpe confirm this is a medium-term recovery leg within a broader range rather than an uncontested secular breakout, warranting a confidence haircut from 78% to 72%. With 37.6% annualized volatility and a ±7.1% normal 14-day move (~$670.80 - $773.34 from last close), the $670.03 stop sits safely outside 14-day baseline noise while reaching $782.79 likely requires either a pullback entry cushion or multi-week follow-through. Given thin cross-asset breadth (4/24 bullish, 20 neutral) alongside range-bound SPY (R² = 0.00),…\n• *Anthropic Claude:* With half off at $744.64 and half at $782.79, R:R is about 2.1 from $700.39 and 2.7 from $694.90, if both targets are reached. Gemini's claim that the ±7.1% normal 14d move comfortably covers the +8.41% path to $782.79 is incorrect: the upper bound is about $773, so the runner needs an above-normal move or more time. Sharpe of 0.31, MaxDD of -28.79%, beta of 1.33, and only 4 of 24 pairs bullish justify small size and moderate confidence.\n• *OpenAI Codex:* Claude correctly identifies that the 8.41% advance required from the latest close to $782.79 exceeds the normal 14-day move of ±7.1%, contradicting Gemini's interpretation. Annualized volatility of 37.6%, Sharpe of 0.31, maximum drawdown of -28.79% and benchmark beta of 1.33 justify reduced conviction and exposure. Narrow breadth of 4/24 bullish instruments and META's negative 60-bar return of -0.83% reinforce the need for conditional execution.\n• *Position Sizing & Horizon:* Council-agreed 0.50% maximum equity risk to closed-bar invalidation and &lt;= 9.5% gross equity notional cap. _(5-14 trading days)_"
+        "text": "*All Other Analysis (Risk, Regime, Macro & Sizing)*\n• *Google Gemini:* Cross-asset regime breadth strongly supports the short side (0 bullish, 13 bearish, 11 neutral; BTC-USD R² = 0.70 and ETH-USD R² = 0.74 both in Persistent Downtrends), while LINK-USD offers slightly more drawdown cushion (-7.70% current DD vs. -8.22% MaxDD) than AVAX-USD (-9.25% vs. -9.47%). Annualized volatility is 40.7% with a normal 14-day move of ±6.4%, meaning the $6.95 target reference (-6.33% from $7.42 last close, or ~-7.1% from a $7.48 entry midpoint) consumes virtually the entire expected 14d range and justifies scaling out early at $7.15 rather than relying solely on a runner. Low equity benchmark beta (0.06) masks high intra-cryp…\n• *Anthropic Claude:* Gemini's volatility objection is valid: LINK runs at 40.7% annualized against 29.8% for AVAX, and AVAX has the more negative Sharpe (-5.67 vs -3.31). I would handle that with smaller size rather than a change of pair, since both targets sit just inside their normal 14d move from the last close (LINK about -6.3% vs ±6.4%, AVAX about -4.5% vs ±4.7%). Breadth of 0 bullish against 13 bearish supports the direction, but it also means crowded crypto shorts could squeeze together, and the dossier contains no news or macro input.\n• *OpenAI Codex:* AVAX's lower volatility (29.8% vs 40.7%) is a fair point for Gemini, and position sizing is how I would handle it on LINK. The $6.95 target is about 7% below the entry midpoint, beyond the ±6.4% normal 14d move, so it is a stretch objective. Benchmark beta of 0.06 is no protection against a market-wide crypto rebound, and the dossier supplies no macro or news input.\n• *Position Sizing & Horizon:* Council-agreed 0.5% maximum equity risk to closed-bar invalidation and &lt;= 25% gross equity notional cap. _(12-48 hours)_"
       }
     },
     {
@@ -84,21 +84,35 @@
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*All Debate Modifications Agreed (17)*\n1. *[ADOPTED · entry-level · GEMINI]* Eliminate spot chasing and restrict execution to resting limit orders within $694.90 - $706.00 (no fills above $706.00); if META breaks $744.64 first without pulling back into the zone, cancel orders and remain flat (WAIT). — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n2. *[ADOPTED · position-sizing · GEMINI]* Adopt Claude's and Codex's strict 0.50% maximum portfolio equity risk cap AND cap position notional at &lt;= 9.5% of equity (~4.34% - 5.09% stop distance to $670.03) to preserve a built-in slippage buffer for overnight gaps below the closed-bar stop. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n3. *[ADOPTED · invalidation · GEMINI]* Exit 100% on a daily closed bar below $670.03 with zero averaging down and no stop widening. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n4. *[ADOPTED · invalidation · GEMINI]* Take 50% profit at the $744.64 20-bar Ceiling, move the closed-bar stop on the remaining 50% to breakeven, target $782.79 on the runner, and enforce Claude's 14-bar time stop to reassess if $744.64 has not been reached. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n5. *[ADOPTED · position-sizing · GEMINI]* Prohibit concurrent high-beta long exposure in PLTR (Beta 1.83) alongside META (Beta 1.33) and require a pre-entry earnings/macro calendar check since event dates are absent from the quantitative dossier. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) consensus condition_\n6. *[ADOPTED · entry-level · CLAUDE]* Treat this as a conditional LONG: stay flat at $722.07, which honors Codex's WAIT, and place limits only at $694.90-$700.39. Do not chase above $700.39. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n7. *[ADOPTED · entry-level · CLAUDE]* Split the entry, with half at $700.39 and half at $694.90. The blended fill of about $697.65 gives about 1.7 R:R to $744.64 and 3.1 to $782.79. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n8. *[ADOPTED · entry-level · CLAUDE]* Cancel unfilled orders if META closes below SMA(20) at $681.52 or the MACD histogram turns negative. Recalculate all levels if there is no fill within 5 bars. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n9. *[ADOPTED · position-sizing · CLAUDE]* Cap planned risk at 0.5% of equity and notional at 10%. At a $700.39 fill, the stop distance is about 4.3%, so planned risk is about 0.43% before gap slippage. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_"
+        "text": "*All Debate Modifications Agreed (34)*\n1. *[COMPROMISED · risk-cap · GEMINI]* Stage entries between $5.51 (current close) and $5.56 (SMA20 test) rather than chasing breakdown ticks below $5.48 without volume confirmation. — _Initial Round 1 proposal by Google Gemini_\n2. *[COMPROMISED · invalidation · GEMINI]* Enforce strictly on a 1h closed-bar basis above $5.61 invalidation (clearing SMA50 at $5.58 by ~0.74x ATR) to filter intrabar wick noise. — _Initial Round 1 proposal by Google Gemini_\n3. *[COMPROMISED · invalidation · GEMINI]* Scale out 50% of position near $5.36 (roughly half the distance to the $5.26 target reference) and trail stop to breakeven ($5.51) once 1h close clears below the $5.48 20-bar floor. — _Initial Round 1 proposal by Google Gemini_\n4. *[COMPROMISED · entry-level · CLAUDE]* Enter only within $7.42 - $7.48. Do not chase below $7.42, where reward to the first target shrinks and price runs into the $7.34 floor. — _Initial Round 1 proposal by Anthropic Claude_\n5. *[COMPROMISED · invalidation · CLAUDE]* Exit in full on any 1h close above $7.58, with no averaging up or widening the stop. Because a closed-bar stop can slip, add a hard disaster stop at $7.75, the 20-bar ceiling. — _Initial Round 1 proposal by Anthropic Claude_\n6. *[COMPROMISED · position-sizing · CLAUDE]* Cap planned risk at 0.5% of equity. From $7.42 to $7.58 the risk is about 2.2%, which limits notional to roughly 23% of equity before fees and slippage, and size must be cut further so a $7.75 disaster exit stays within 1.1% of equity. — _Initial Round 1 proposal by Anthropic Claude_\n7. *[COMPROMISED · invalidation · CLAUDE]* Take half off at $7.15 and move the stop on the remainder to breakeven, leaving the rest for $6.95. — _Initial Round 1 proposal by Anthropic Claude_\n8. *[COMPROMISED · position-sizing · CLAUDE]* Treat all crypto shorts as one correlated risk bucket: do not add AVAX, SUI, XRP or ETH shorts on top of this position without splitting the same 0.5% risk budget. — _Initial Round 1 proposal by Anthropic Claude_\n9. *[COMPROMISED · entry-level · CLAUDE]* If there is no 1h close below $7.34 within 20 bars of entry, close or halve the position, since the continuation thesis has stalled. — _Initial Round 1 proposal by Anthropic Claude_\n10. *[COMPROMISED · entry-level · CODEX]* Enter only on a rally into $7.47 - $7.51 followed by a bearish 1h close. If price reaches $6.95 or breaks away without filling, cancel and do not chase. — _Initial Round 1 proposal by OpenAI Codex_\n11. *[COMPROMISED · position-sizing · CODEX]* Exit on a 1h close above $7.58. Because a closed-bar stop can fill worse than the level, size for risk of at least 1.5 ATR (about $0.10) and cap loss at 0.5% of equity. — _Initial Round 1 proposal by OpenAI Codex_"
       }
     },
     {
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*All Debate Modifications Agreed (17)* _(cont.)_\n10. *[ADOPTED · invalidation · CLAUDE]* Exit on a daily close below $670.03, with no averaging down beyond the two planned tranches and no widening of the stop. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n11. *[ADOPTED · entry-level · CLAUDE]* Take half off at $744.64, move the remaining stop to breakeven, and hold for $782.79. Reassess after 14 bars, and check the earnings and macro calendar before entry because the dossier has no event data. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) consensus condition_\n12. *[ADOPTED · entry-level · CODEX]* Approve a conditional LONG only between $694.90 and $700.39, with no immediate market entry and no chasing above the upper boundary. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n13. *[ADOPTED · entry-level · CODEX]* Require a bullish daily reversal within the entry zone, continued positive MACD histogram and a close above SMA20 before execution. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n14. *[ADOPTED · position-sizing · CODEX]* Cap planned portfolio risk at 0.5% and gross position exposure at 10% of equity, reducing exposure further to accommodate gap risk. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n15. *[ADOPTED · invalidation · CODEX]* Exit following a daily close below $670.03 with no averaging down or stop widening. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n16. *[ADOPTED · invalidation · CODEX]* Take 50% profit at $744.64, raise the remaining stop to breakeven and pursue $782.79 following breakout confirmation. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_\n17. *[ADOPTED · entry-level · CODEX]* Reassess after 14 closed bars if the first target remains unreached. Remain flat if entry confirmation never occurs. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) consensus condition_"
+        "text": "*All Debate Modifications Agreed (34)* _(cont.)_\n12. *[COMPROMISED · invalidation · CODEX]* Take half off at $7.34 and move the stop to breakeven. Hold the rest for $6.95 only if the floor breaks on a closed bar. — _Initial Round 1 proposal by OpenAI Codex_\n13. *[COMPROMISED · risk-cap · CODEX]* Treat all crypto shorts as one risk bucket, with no full-size AVAX or SUI short alongside this one. — _Initial Round 1 proposal by OpenAI Codex_\n14. *[COMPROMISED · entry-level · CODEX]* Cancel the unfilled order after 24 hourly bars and reassess, given possible thin year-end liquidity. — _Initial Round 1 proposal by OpenAI Codex_\n15. *[ADOPTED · entry-level · GEMINI]* Adopt a unified consensus pullback entry zone of $7.45 - $7.51 (testing up to SMA20 at $7.51); do not chase breakdowns below $7.42 directly into the $7.34 20-bar floor, and cancel unfilled orders after 24 hourly bars. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) Round 2 consensus condition_\n16. *[ADOPTED · invalidation · GEMINI]* Enforce full exit on any 1h closed bar above $7.58 invalidation, paired with an intrabar hard disaster stop at $7.75 (20-bar ceiling) to cap closed-bar gap/wick slippage. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) Round 2 consensus condition_\n17. *[ADOPTED · position-sizing · GEMINI]* Haircut confidence from 86% to 72% and cap planned risk at 0.5% of account equity at the $7.58 closed-bar stop (sizing notional so a worst-case slip to the $7.75 disaster stop never exceeds ~1.1% of equity). — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) Round 2 consensus condition_\n18. *[ADOPTED · entry-level · GEMINI]* Move stop to breakeven once a 1h bar closes below the $7.34 20-bar floor, scale out 50% at $7.15 (Claude's primary structural target, locking in ~2.5:1 to ~3:1 R:R from the pullback zone), and trail the remaining 50% toward the $6.95 stretch target reference. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) Round 2 consensus condition_\n19. *[ADOPTED · position-sizing · GEMINI]* Treat all crypto shorts as a single correlated risk bucket (no concurrent AVAX-USD, SUI-USD, ETH-USD, or BTC-USD shorts outside the shared 0.5% risk budget) and cut/close if no 1h close occurs below $7.34 within 20 bars of fill. — _Google Gemini (Lead Quant Architect &amp; Regime Analyst) Round 2 consensus condition_\n20. *[ADOPTED · entry-level · CLAUDE]* Adopted from Codex: enter only on a rally into $7.47 - $7.51 followed by a bearish 1h close. Do not fill below $7.47. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_"
       }
     },
     {
       "type": "section",
       "text": {
         "type": "mrkdwn",
-        "text": "*Strongest Remaining Risk / Dissent:*\n> Momentum runaway / non-fill risk: In an R² = 0.85 trend, META may push directly from $722.07 through the $744.64 Ceiling without retracing 0.74x - 1.25x ATR into $694.90 - $706.00, leaving resting limit orders unfilled."
+        "text": "*All Debate Modifications Agreed (34)* _(cont.)_\n21. *[ADOPTED · entry-level · CLAUDE]* Adopted from Codex: cancel the order if it is unfilled after 24 hourly bars, or earlier if price closes above $7.58 or breaks away lower. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n22. *[ADOPTED · invalidation · CLAUDE]* Exit in full on a 1h close above $7.58, with a hard disaster stop at $7.75 (the 20-bar ceiling). Never widen the stop or average up. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n23. *[ADOPTED · position-sizing · CLAUDE]* Cap planned risk at 0.5% of equity and notional at 25% of equity. At that cap, a $7.47 fill loses about 0.4% at $7.58 and about 0.9% at $7.75, before fees and slippage. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n24. *[ADOPTED · invalidation · CLAUDE]* Adopted from Codex, replacing my $7.15 first target: take half off at $7.34 and move the remaining stop to breakeven. Hold the rest for $6.95 only after a 1h close below $7.34. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n25. *[ADOPTED · entry-level · CLAUDE]* Time stop: if there is no 1h close below $7.34 within 20 bars of the fill, close any remaining position. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n26. *[ADOPTED · position-sizing · CLAUDE]* Treat all crypto shorts as one risk bucket. Any AVAX short must share the same 0.5% risk budget rather than add to it. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n27. *[ADOPTED · position-sizing · CLAUDE]* Request to Gemini: endorse LINK with the 25% notional cap as the answer to its higher volatility, and keep AVAX as the documented runner-up. — _Anthropic Claude (Risk, Structure &amp; Skeptic Reviewer) Round 2 consensus condition_\n28. *[ADOPTED · entry-level · CODEX]* Enter only on a rally into $7.45 - $7.50 followed by a bearish 1h close that is still inside the zone. No market entry below $7.45. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_\n29. *[ADOPTED · invalidation · CODEX]* Exit in full on any 1h close above $7.58, and place a resting disaster stop at $7.75. No averaging up or widening either stop. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_\n30. *[ADOPTED · position-sizing · CODEX]* Cap planned risk at 0.5% of equity and notional at 27% of equity. From a $7.45 fill this is about 0.47% at $7.58 and 1.1% at $7.75, before fees and slippage. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_"
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*All Debate Modifications Agreed (34)* _(cont.)_\n31. *[ADOPTED · invalidation · CODEX]* Move the stop to breakeven after a 1h close below $7.34. Take half off at $7.15 and hold the rest for $6.95. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_\n32. *[ADOPTED · entry-level · CODEX]* Cancel the unfilled order after 24 hourly bars, or sooner on a 1h close below $7.34 or above $7.58. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_\n33. *[ADOPTED · entry-level · CODEX]* If there is no 1h close below $7.34 within 20 bars of entry, close the position. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_\n34. *[ADOPTED · position-sizing · CODEX]* Treat all crypto shorts as one risk bucket sharing the same 0.5% risk budget. — _OpenAI Codex (Execution, Momentum &amp; Asymmetric Setup Strategist) Round 2 consensus condition_"
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "*Strongest Remaining Risk / Dissent:*\n> LINK-USD's 20-bar return-volume correlation is negative (CORD20 = -0.18), meaning the decline lacks consistent volume expansion and remains vulnerable to a false breakdown below the $7.34 20-bar floor or a sharp thin-liquidity short squeeze."
       }
     },
     {
@@ -106,11 +120,11 @@
       "elements": [
         {
           "type": "mrkdwn",
-          "text": "Confidence formula: `mean(72, 66, 68) = 69 · +2 agreement · =&gt; 71% (ceiling 95%)`"
+          "text": "Confidence formula: `mean(72, 67, 68) = 69 · +2 agreement · -8 diversity (2/3 native families) · =&gt; 63% (ceiling 95%)`"
         },
         {
           "type": "mrkdwn",
-          "text": "<http://127.0.0.1:4410/council|Open Live Council Desk>  ·  <http://127.0.0.1:4410/?symbol=META|Inspect META Chart>  ·  _Educational quantitative research, not financial advice._"
+          "text": "<https://tape-and-chalk.vercel.app/council|Open Live Council Desk>  ·  <https://tape-and-chalk.vercel.app/?symbol=LINK-USD|Inspect LINK-USD Chart>  ·  _Educational quantitative research, not financial advice._"
         }
       ]
     }

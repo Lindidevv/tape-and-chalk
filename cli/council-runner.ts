@@ -352,6 +352,7 @@ async function runSeatRound(params: {
     ? "fallback"
     : "participated";
 
+  const seatRoomId = `${params.roomId}-${params.seat.seatId}`;
   let cmdArgs: string[];
   if (params.runDir) {
     cmdArgs = ["--run-dir", params.runDir, "--brief", params.briefPath, "--timeout", String(params.timeoutSec)];
@@ -363,7 +364,7 @@ async function runSeatRound(params: {
       "--host",
       "gemini",
       "--room",
-      params.roomId,
+      seatRoomId,
       "--back-and-forth",
       "--brief",
       params.briefPath,
@@ -380,7 +381,7 @@ async function runSeatRound(params: {
       "--host",
       "gemini",
       "--room",
-      params.roomId,
+      seatRoomId,
       "--back-and-forth",
       "--brief",
       params.briefPath,
@@ -404,7 +405,7 @@ async function runSeatRound(params: {
         "--host",
         "gemini",
         "--room",
-        params.roomId,
+        `${seatRoomId}-fb`,
         "--back-and-forth",
         "--brief",
         params.briefPath,

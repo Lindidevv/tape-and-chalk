@@ -205,4 +205,25 @@ test("Seam 11: dispatchCouncilNotifications reports unconfigured honestly when n
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://hooks.slack.com/services/T00/B00/XXX");
   assert.ok(calls[0].body.includes("SOL-USD"));
+
+  // Case 3: Local Slack CLI App configured -> posts Block Kit via Slack CLI and records channel + ts
+  const cliCalls: Array<{ appId: string; channelId: string; blockCount: number }> = [];
+  const cliSent = await dispatchCouncilNotifications(report, {
+    env: {
+      SLACK_CLI_APP_ID: "A0TESTAPP",
+      SLACK_CLI_TEAM_ID: "T0TESTTEAM",
+      SLACK_CLI_PROJECT_DIR: "/tmp/slack-agent",
+      SLACK_CHANNEL_ID: "C0TESTCHAN",
+    },
+    siteUrl: "https://tape-and-chalk.vercel.app",
+    slackCliPostImpl: async (p) => {
+      cliCalls.push({ appId: p.appId, channelId: p.channelId, blockCount: p.blocks.length });
+      return { ok: true, channel: p.channelId, ts: "1798593700.000100" };
+    },
+  });
+  assert.equal(cliSent.slack.status, "sent");
+  assert.equal(cliSent.slack.channel, "C0TESTCHAN");
+  assert.equal(cliSent.slack.messageId, "1798593700.000100");
+  assert.equal(cliCalls.length, 1);
+  assert.ok(cliCalls[0].blockCount >= 8);
 });

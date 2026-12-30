@@ -7,6 +7,7 @@ node_modules/
 .env*.local
 data/council/history/
 data/council/tmp/
+tape-and-chalk-slack-agent/
 coverage/
 *.log
 *.tsbuildinfo
