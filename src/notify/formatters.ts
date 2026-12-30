@@ -1,6 +1,6 @@
 import { getSiteUrl } from "../lib/site-url";
 import type { CouncilReport } from "../quant/council";
-import { formatPrice } from "../quant/format";
+import { formatNum, formatPct, formatPrice } from "../quant/format";
 
 export interface SlackBlockPayload {
   text: string;
@@ -36,7 +36,7 @@ function truncatePreserveLines(text: string, maxLen: number): string {
 
 /**
  * Splits a list of lines into multiple Slack `section` mrkdwn chunks (<= 2,850 chars each)
- * so ZERO technical analysis, other analysis, or debate modifications get truncated mid-sentence.
+ * so ZERO sections overflow Slack's 3,000-character limit.
  */
 function chunkMrkdwnLines(heading: string, lines: string[], maxChunkChars = 2850): string[] {
   const chunks: string[] = [];
@@ -69,11 +69,17 @@ function escapeSlackMrkdwn(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function confidenceBar(pct: number): string {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const filled = Math.round(clamped / 10);
+  return `${"█".repeat(filled)}${"░".repeat(10 - filled)}`;
+}
+
 /**
- * Seam 11: Builds a Slack Block Kit message payload validated against Slack's
- * block constraints (header <= 150 chars, section <= 3000 chars, <= 50 blocks,
- * top-level `text` fallback, valid `mrkdwn` composition objects, preserved newlines,
- * and dedicated multi-block sections for Technical Analysis, All Other Analysis, and All Modifications).
+ * Seam 11: Builds an executive, highly structured Day-Trading Slack Block Kit alert card
+ * validated against Slack's block limits (header <= 150 chars, section <= 3000 chars,
+ * <= 50 blocks, top-level `text` fallback, valid `mrkdwn` composition objects, preserved
+ * newlines, visual confidence bars, and pointer to the attached multi-page visual PDF dossier).
  */
 export function buildSlackPayload(
   report: CouncilReport,
@@ -81,30 +87,57 @@ export function buildSlackPayload(
 ): SlackBlockPayload {
   const { consensus, seats } = report;
   const pick = consensus.recommendedPair;
-  const statusTag = consensus.reached
-    ? `Consensus ${consensus.agreeingCount}/${consensus.participatingCount} (Round ${consensus.roundsUsed})`
-    : `Split ${consensus.agreeingCount}/${consensus.participatingCount} (No Unanimous Agreement)`;
+  const tm = pick.technicalMetrics;
+  const isDayTrade = report.interval === "15m" || report.interval === "1h";
 
+  const statusTag = consensus.reached
+    ? `UNANIMOUS ${consensus.agreeingCount}/${consensus.participatingCount} (Round ${consensus.roundsUsed})`
+    : `SPLIT ${consensus.agreeingCount}/${consensus.participatingCount} (No Unanimous Agreement)`;
+
+  const dirEmoji = pick.direction === "LONG" ? "🟢" : pick.direction === "SHORT" ? "🔴" : "🟡";
+  const tradeTag = isDayTrade ? "DAY TRADE" : "AI COUNCIL";
   const headerText = truncateInline(
-    `AI Council: ${pick.symbol} ${pick.direction} · ${consensus.combinedConfidence}% Combined Confidence`,
+    `${dirEmoji} ${tradeTag} · ${pick.symbol} ${pick.direction} · ${consensus.combinedConfidence}% Confidence`,
     148,
   );
-  const fallbackText = `Tape & Chalk AI Council (${statusTag}): ${pick.symbol} (${pick.name}) ${pick.direction} — Combined Confidence ${consensus.combinedConfidence}% | ${seats.map((s) => `${s.family}: ${s.confidence}%`).join(", ")}`;
+  const fallbackText = `Tape & Chalk ${tradeTag} (${statusTag}): ${pick.symbol} (${pick.name}) ${pick.direction} — Combined Confidence ${consensus.combinedConfidence}% | Entry ${pick.entryZone} | Stop ${pick.invalidationLevel} | Targets ${pick.targetZone} | ${seats.map((s) => `${s.family}: ${s.confidence}%`).join(", ")}`;
 
   const seatLines = seats.map((s) => {
-    const icon = s.status === "participated" ? "•" : s.status === "fallback" ? "◦" : "×";
+    const statusIcon = s.status === "participated" ? "●" : s.status === "fallback" ? "◐" : "✕";
     const shift =
       s.initialPick.symbol !== s.finalPick.symbol || s.initialPick.direction !== s.finalPick.direction
-        ? ` _(shifted from ${s.initialPick.symbol} ${s.initialPick.direction} ${s.initialPick.confidence}%)_`
+        ? ` _(R1: ${s.initialPick.symbol} ${s.initialPick.direction} ${s.initialPick.confidence}%)_`
         : "";
-    return `${icon} *${escapeSlackMrkdwn(s.family)}* (\`${escapeSlackMrkdwn(s.modelReported)}\`): *${s.confidence}%* — ${escapeSlackMrkdwn(s.finalPick.symbol)} *${s.finalPick.direction}*${shift}`;
+    return `${statusIcon} *${escapeSlackMrkdwn(s.family)}* (\`${escapeSlackMrkdwn(s.modelReported)}\`)\n    \`${confidenceBar(s.confidence)}\` *${s.confidence}%* → *${escapeSlackMrkdwn(s.finalPick.symbol)} ${s.finalPick.direction}*${shift}`;
   });
+  seatLines.push(
+    `★ *Combined 3-Model Score:* \`${confidenceBar(consensus.combinedConfidence)}\` *${consensus.combinedConfidence}%* _(Mean ${consensus.confidenceBreakdown.meanModelConfidence}% · Spread ${consensus.confidenceBreakdown.spread} pts)_`,
+  );
 
-  const techLines = seats
+  // Structured Quantitative Telemetry strip
+  const techMetricLines: string[] = [];
+  if (tm) {
+    const maPart =
+      tm.ema9 !== null && tm.ema21 !== null
+        ? `EMA9 \`$${formatPrice(tm.ema9)}\` · EMA21 \`$${formatPrice(tm.ema21)}\` · SMA50 \`${tm.sma50 !== null ? `$${formatPrice(tm.sma50)}` : "N/A"}\``
+        : `SMA20 \`${tm.sma20 !== null ? `$${formatPrice(tm.sma20)}` : "N/A"}\` · SMA50 \`${tm.sma50 !== null ? `$${formatPrice(tm.sma50)}` : "N/A"}\``;
+    const vwapPart =
+      tm.vwap !== null
+        ? `Session VWAP \`$${formatPrice(tm.vwap)}\` (${formatPct(tm.priceVsVwapPct)})`
+        : `Regime \`${tm.regimeLabel}\``;
+    techMetricLines.push(`• *Trend & VWAP:* ${maPart}  |  ${vwapPart}`);
+    techMetricLines.push(
+      `• *Momentum & Flow:* RSI(14) \`${formatNum(tm.rsi14, 1)}\` · MACD Hist \`${formatNum(tm.macdHistogram, 4)}\` · R²(20) \`${formatNum(tm.rsqr20, 2)}\` · RVOL \`${tm.rvol !== null ? `${tm.rvol.toFixed(2)}x` : "N/A"}\``,
+    );
+    techMetricLines.push(
+      `• *Intraday Range:* ATR(14) \`$${formatPrice(tm.atr14 ?? 0)}\` (${tm.atrPct !== null ? `${(tm.atrPct * 100).toFixed(2)}%` : "N/A"}) · Session \`$${formatPrice(tm.sessionLow)}–$${formatPrice(tm.sessionHigh)}\` · Score \`${tm.opportunityScore}/100 (${tm.grade})\``,
+    );
+  }
+  const modelTechLines = seats
     .filter((s) => s.status !== "unavailable")
     .map(
       (s) =>
-        `• *${escapeSlackMrkdwn(s.family)}:* ${escapeSlackMrkdwn(truncateInline(s.technicalAnalysis, 720))}`,
+        `• *${escapeSlackMrkdwn(s.family)}:* ${escapeSlackMrkdwn(truncateInline(s.technicalAnalysis, 340))}`,
     );
 
   const otherLines = [
@@ -112,22 +145,45 @@ export function buildSlackPayload(
       .filter((s) => s.status !== "unavailable")
       .map(
         (s) =>
-          `• *${escapeSlackMrkdwn(s.family)}:* ${escapeSlackMrkdwn(truncateInline(s.otherAnalysis, 650))}`,
+          `• *${escapeSlackMrkdwn(s.family)}:* ${escapeSlackMrkdwn(truncateInline(s.otherAnalysis, 300))}`,
       ),
-    `• *Position Sizing & Horizon:* ${escapeSlackMrkdwn(pick.positionSizeGuidance)} _(${escapeSlackMrkdwn(pick.timeHorizon)})_`,
+    `• *Sizing & Time-Stop:* ${escapeSlackMrkdwn(pick.positionSizeGuidance)}${pick.timeStopRule ? ` · ${escapeSlackMrkdwn(pick.timeStopRule)}` : ` _(${escapeSlackMrkdwn(pick.timeHorizon)})_`}`,
   ];
 
+  // Keep the Slack channel card crisp: show top 8 adopted/compromised modifications in Slack,
+  // while the attached 4-page PDF Dossier contains the complete unmodified audit log!
+  const MAX_SLACK_MODS = 8;
+  const shownMods = consensus.modificationsApplied.slice(0, MAX_SLACK_MODS);
+  const hiddenModCount = Math.max(0, consensus.modificationsApplied.length - shownMods.length);
   const modLines =
-    consensus.modificationsApplied.length > 0
-      ? consensus.modificationsApplied.map(
-          (m, idx) =>
-            `${idx + 1}. *[${m.status.toUpperCase()} · ${m.category} · ${m.proposedBy.toUpperCase()}]* ${escapeSlackMrkdwn(truncateInline(m.description, 320))}${m.rationale ? ` — _${escapeSlackMrkdwn(truncateInline(m.rationale, 180))}_` : ""}`,
-        )
+    shownMods.length > 0
+      ? [
+          ...shownMods.map(
+            (m, idx) =>
+              `${idx + 1}. \`${m.category.toUpperCase()}\` *(${m.proposedBy.toUpperCase()} · R${m.round})* — ${escapeSlackMrkdwn(truncateInline(m.description, 220))}`,
+          ),
+          ...(hiddenModCount > 0
+            ? [
+                `_↳ +${hiddenModCount} more council modifications & full round-by-round debate logged inside the attached PDF Dossier._`,
+              ]
+            : []),
+        ]
       : ["_No modifications required beyond Round 1 thesis._"];
 
   const cleanBase = siteUrl.replace(/\/$/, "");
-  const chartUrl = `${cleanBase}/?symbol=${encodeURIComponent(pick.symbol)}`;
+  const chartUrl = `${cleanBase}/?symbol=${encodeURIComponent(pick.symbol)}&interval=${encodeURIComponent(report.interval)}`;
   const councilUrl = `${cleanBase}/council`;
+  const pdfUrl = `${cleanBase}/api/council/pdf`;
+
+  const targetsDisplay =
+    pick.takeProfit1 && pick.takeProfit2 && pick.takeProfit1 !== pick.takeProfit2
+      ? `TP1 \`${escapeSlackMrkdwn(pick.takeProfit1)}\`  ·  TP2 \`${escapeSlackMrkdwn(pick.takeProfit2)}\``
+      : `\`${escapeSlackMrkdwn(pick.targetZone)}\``;
+
+  const expectedRangeLabel =
+    pick.intradayExpectedMovePct !== undefined
+      ? `1D Range \`±${(pick.intradayExpectedMovePct * 100).toFixed(2)}%\``
+      : `14D Swing \`±${(pick.expected14dMovePct * 100).toFixed(1)}%\``;
 
   const blocks: Array<Record<string, unknown>> = [
     {
@@ -143,7 +199,7 @@ export function buildSlackPayload(
       elements: [
         {
           type: "mrkdwn",
-          text: `*Status:* ${escapeSlackMrkdwn(statusTag)}  |  *Scanned:* ${report.universeCount} pairs (${report.interval} closed bars, ${report.dataMode.toUpperCase()})  |  *UTC:* \`${report.generatedAt}\``,
+          text: `*${escapeSlackMrkdwn(statusTag)}*${pick.setupStyle ? `  |  *Setup:* ${escapeSlackMrkdwn(pick.setupStyle)}` : ""}  |  *Scan:* ${report.universeCount} pairs (${report.interval} closed bars, ${report.dataMode.toUpperCase()})  |  \`${report.generatedAt}\``,
         },
       ],
     },
@@ -153,47 +209,82 @@ export function buildSlackPayload(
       fields: [
         {
           type: "mrkdwn",
-          text: `*Recommended Pair*\n*${escapeSlackMrkdwn(pick.symbol)}* (${escapeSlackMrkdwn(pick.name)} · ${pick.assetClass.toUpperCase()})`,
+          text: `*Pair & Market*\n*${escapeSlackMrkdwn(pick.symbol)}* (${escapeSlackMrkdwn(pick.name)} · ${pick.assetClass.toUpperCase()})`,
         },
         {
           type: "mrkdwn",
-          text: `*Setup Direction & Price*\n*${pick.direction}* · Last Close \`$${formatPrice(pick.currentPrice)}\``,
+          text: `*Action & Last Close*\n*${tradeTag} ${pick.direction}* · Spot \`$${formatPrice(pick.currentPrice)}\``,
         },
         {
           type: "mrkdwn",
-          text: `*Combined 3-Model Confidence*\n*${consensus.combinedConfidence}%* _(Mean ${consensus.confidenceBreakdown.meanModelConfidence}%, Spread ${consensus.confidenceBreakdown.spread})_`,
+          text: `*Approved Entry Zone*\n\`${escapeSlackMrkdwn(pick.entryZone)}\``,
         },
         {
           type: "mrkdwn",
-          text: `*Est. R:R & 14d Normal Swing*\n*${escapeSlackMrkdwn(pick.riskRewardEstimate)}* · \`±${(pick.expected14dMovePct * 100).toFixed(1)}%\``,
+          text: `*Hard Stop Loss (Invalidation)*\n\`${escapeSlackMrkdwn(pick.invalidationLevel)}\``,
         },
         {
           type: "mrkdwn",
-          text: `*Entry Zone*\n\`${escapeSlackMrkdwn(pick.entryZone)}\``,
+          text: `*Take-Profit Targets*\n${targetsDisplay}`,
         },
         {
           type: "mrkdwn",
-          text: `*Invalidation & Target*\nStop \`${escapeSlackMrkdwn(pick.invalidationLevel)}\`  →  Target \`${escapeSlackMrkdwn(pick.targetZone)}\``,
+          text: `*Risk : Reward & Range*\n*${escapeSlackMrkdwn(truncateInline(pick.riskRewardEstimate, 34))}* · ${expectedRangeLabel}`,
+        },
+        {
+          type: "mrkdwn",
+          text: `*Hold Window / Time-Stop*\n\`${escapeSlackMrkdwn(pick.timeHorizon)}\``,
+        },
+        {
+          type: "mrkdwn",
+          text: `*Position Sizing Cap*\n${escapeSlackMrkdwn(truncateInline(pick.positionSizeGuidance, 110))}`,
         },
       ],
     },
+    ...(pick.executionTrigger || pick.beginnerTakeaway
+      ? [
+          {
+            type: "section",
+            text: {
+              type: "mrkdwn",
+              text: truncatePreserveLines(
+                [
+                  pick.executionTrigger
+                    ? `*Execution Trigger:* ${escapeSlackMrkdwn(truncateInline(pick.executionTrigger, 320))}`
+                    : "",
+                  pick.beginnerTakeaway
+                    ? `*Plain-English Edge:* ${escapeSlackMrkdwn(truncateInline(pick.beginnerTakeaway, 380))}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+                2950,
+              ),
+            },
+          },
+        ]
+      : []),
     { type: "divider" },
-    ...chunkMrkdwnLines("*Individual AI Model Overall Confidence*", seatLines).map((text) => ({
+    ...chunkMrkdwnLines("*3-Model AI Council Confidence Scorecard*", seatLines).map((text) => ({
       type: "section",
       text: { type: "mrkdwn", text },
     })),
     { type: "divider" },
-    ...chunkMrkdwnLines("*Technical Analysis*", techLines).map((text) => ({
-      type: "section",
-      text: { type: "mrkdwn", text },
-    })),
-    ...chunkMrkdwnLines("*All Other Analysis (Risk, Regime, Macro & Sizing)*", otherLines).map((text) => ({
-      type: "section",
-      text: { type: "mrkdwn", text },
-    })),
+    ...chunkMrkdwnLines("*Technical Analysis Breakdown*", [...techMetricLines, ...modelTechLines]).map(
+      (text) => ({
+        type: "section",
+        text: { type: "mrkdwn", text },
+      }),
+    ),
+    ...chunkMrkdwnLines("*All Other Analysis (Risk, Regime, Macro & Sizing)*", otherLines).map(
+      (text) => ({
+        type: "section",
+        text: { type: "mrkdwn", text },
+      }),
+    ),
     { type: "divider" },
     ...chunkMrkdwnLines(
-      `*All Debate Modifications Agreed (${consensus.modificationsApplied.length})*`,
+      `*Council Modifications Agreed (${consensus.modificationsApplied.length})*`,
       modLines,
     ).map((text) => ({
       type: "section",
@@ -204,7 +295,7 @@ export function buildSlackPayload(
       text: {
         type: "mrkdwn",
         text: truncatePreserveLines(
-          `*Strongest Remaining Risk / Dissent:*\n> ${escapeSlackMrkdwn(consensus.strongestDissent)}`,
+          `*Primary Risk / Strongest Dissent:*\n> ${escapeSlackMrkdwn(truncateInline(consensus.strongestDissent, 600))}`,
           2950,
         ),
       },
@@ -214,11 +305,15 @@ export function buildSlackPayload(
       elements: [
         {
           type: "mrkdwn",
-          text: `Confidence formula: \`${escapeSlackMrkdwn(truncateInline(consensus.confidenceBreakdown.formulaExplanation, 280))}\``,
+          text: `📄 *Visual PDF Dossier + Annotated Technical Chart attached below* (Candlesticks, EMA 9/21/50, Session VWAP, RSI, MACD, Top-10 Scanner & Playbook)`,
         },
         {
           type: "mrkdwn",
-          text: `<${councilUrl}|Open Live Council Desk>  ·  <${chartUrl}|Inspect ${escapeSlackMrkdwn(pick.symbol)} Chart>  ·  _Educational quantitative research, not financial advice._`,
+          text: `Calibration: \`${escapeSlackMrkdwn(truncateInline(consensus.confidenceBreakdown.formulaExplanation, 240))}\``,
+        },
+        {
+          type: "mrkdwn",
+          text: `<${councilUrl}|Live Council Desk>  ·  <${chartUrl}|Inspect ${escapeSlackMrkdwn(pick.symbol)} Chart>  ·  <${pdfUrl}|Web PDF>  ·  _Educational research, not financial advice._`,
         },
       ],
     },
@@ -234,7 +329,7 @@ export function buildSlackPayload(
 }
 
 /**
- * Seam 11: Builds a clean standard-Markdown copy for Slack paste or custom formatting.
+ * Seam 11: Builds a clean standard-Markdown copy for Slack paste or archive.
  */
 export function buildSlackMarkdownCopy(
   report: CouncilReport,
@@ -244,19 +339,24 @@ export function buildSlackMarkdownCopy(
   const pick = consensus.recommendedPair;
   const base = siteUrl.replace(/\/$/, "");
   const lines: string[] = [
-    `## Tape & Chalk AI Council — ${pick.symbol} (${pick.name}) · ${pick.direction}`,
+    `## Tape & Chalk Day-Trading AI Council — ${pick.symbol} (${pick.name}) · ${pick.direction}`,
     ``,
     `- **Combined Consensus Confidence:** **${consensus.combinedConfidence}%** (${consensus.reached ? `Unanimous ${consensus.agreeingCount}/${consensus.participatingCount} in ${consensus.roundsUsed} rounds` : `Split ${consensus.agreeingCount}/${consensus.participatingCount}`})`,
+    ...(pick.setupStyle ? [`- **Day-Trade Setup Style:** ${pick.setupStyle}`] : []),
     `- **Confidence Formula:** \`${consensus.confidenceBreakdown.formulaExplanation}\``,
     `- **Market Scan:** ${report.universeCount} pairs (${report.interval} closed bars · ${report.dataMode.toUpperCase()}) · Generated \`${report.generatedAt}\``,
     ``,
-    `### Trade Plan & Risk Levels`,
+    `### Day-Trade Execution Ticket`,
     `- **Last Close:** $${formatPrice(pick.currentPrice)}`,
-    `- **Entry Zone:** ${pick.entryZone}`,
-    `- **Invalidation Level:** ${pick.invalidationLevel}`,
-    `- **Target Reference:** ${pick.targetZone} (Est. R:R ${pick.riskRewardEstimate})`,
-    `- **Normal 14-Day Swing:** ±${(pick.expected14dMovePct * 100).toFixed(1)}%`,
-    `- **Position Sizing:** ${pick.positionSizeGuidance} (${pick.timeHorizon})`,
+    `- **Approved Entry Zone:** ${pick.entryZone}`,
+    ...(pick.executionTrigger ? [`- **Execution Trigger:** ${pick.executionTrigger}`] : []),
+    `- **Hard Stop Loss (Invalidation):** ${pick.invalidationLevel}`,
+    `- **Take-Profit Targets:** ${pick.targetZone}${pick.takeProfit1 ? ` (TP1: ${pick.takeProfit1}${pick.takeProfit2 ? ` · TP2: ${pick.takeProfit2}` : ""})` : ""} · R:R ${pick.riskRewardEstimate}`,
+    ...(pick.intradayExpectedMovePct !== undefined
+      ? [`- **Normal 1-Day Range:** ±${(pick.intradayExpectedMovePct * 100).toFixed(2)}%`]
+      : [`- **Normal 14-Day Swing:** ±${(pick.expected14dMovePct * 100).toFixed(1)}%`]),
+    `- **Hold Window & Time-Stop:** ${pick.timeHorizon}${pick.timeStopRule ? ` — ${pick.timeStopRule}` : ""}`,
+    `- **Position Sizing:** ${pick.positionSizeGuidance}`,
     ``,
     `### Individual Model Confidence Scores`,
     ...seats.map(
@@ -286,7 +386,8 @@ export function buildSlackMarkdownCopy(
     `> ${consensus.strongestDissent}`,
     ``,
     `- Live Council Desk: ${base}/council`,
-    `- Inspect Chart: ${base}/?symbol=${encodeURIComponent(pick.symbol)}`,
+    `- Inspect Chart: ${base}/?symbol=${encodeURIComponent(pick.symbol)}&interval=${encodeURIComponent(report.interval)}`,
+    `- Download PDF Dossier: ${base}/api/council/pdf`,
     `- _${consensus.disclaimer}_`,
   ];
   return lines.join("\n");
@@ -304,13 +405,14 @@ export function buildEmailDigest(
   const { consensus, seats } = report;
   const pick = consensus.recommendedPair;
 
-  const subject = `[Tape & Chalk Council] ${pick.symbol} ${pick.direction} · ${consensus.combinedConfidence}% Combined Confidence (${consensus.reached ? "Consensus" : "Split"})`;
+  const subject = `[Tape & Chalk Day-Trade Council] ${pick.symbol} ${pick.direction} · ${consensus.combinedConfidence}% Combined Confidence (${consensus.reached ? "Consensus" : "Split"})`;
 
   const textLines: string[] = [
-    `TAPE & CHALK — 3-MODEL AI COUNCIL REPORT`,
+    `TAPE & CHALK — 3-MODEL AI DAY-TRADING COUNCIL REPORT`,
     `Generated: ${report.generatedAt} | Interval: ${report.interval} | Universe: ${report.universeCount} pairs (${report.dataMode.toUpperCase()})`,
     ``,
     `RECOMMENDED PAIR: ${pick.symbol} (${pick.name} · ${pick.assetClass.toUpperCase()}) — ${pick.direction}`,
+    ...(pick.setupStyle ? [`Setup Style: ${pick.setupStyle}`] : []),
     `Combined 3-Model Confidence: ${consensus.combinedConfidence}%`,
     `Consensus Status: ${consensus.reached ? `AGREED (${consensus.agreeingCount}/${consensus.participatingCount} in ${consensus.roundsUsed} rounds)` : `SPLIT (${consensus.agreeingCount}/${consensus.participatingCount})`}`,
     `Confidence Formula: ${consensus.confidenceBreakdown.formulaExplanation}`,
@@ -320,8 +422,8 @@ export function buildEmailDigest(
     `- Entry Zone: ${pick.entryZone}`,
     `- Invalidation: ${pick.invalidationLevel}`,
     `- Target Zone: ${pick.targetZone} (R:R ${pick.riskRewardEstimate})`,
-    `- 14-Day Expected Swing: ±${(pick.expected14dMovePct * 100).toFixed(1)}%`,
-    `- Position Sizing: ${pick.positionSizeGuidance} (${pick.timeHorizon})`,
+    `- Hold Window: ${pick.timeHorizon}${pick.timeStopRule ? ` | ${pick.timeStopRule}` : ""}`,
+    `- Position Sizing: ${pick.positionSizeGuidance}`,
     ``,
     `INDIVIDUAL MODEL CONFIDENCE SCORES`,
     ...seats.map(
@@ -347,7 +449,7 @@ export function buildEmailDigest(
     consensus.strongestDissent,
     ``,
     `Live Council Desk: ${siteUrl}/council`,
-    `Chart: ${siteUrl}/?symbol=${encodeURIComponent(pick.symbol)}`,
+    `Chart: ${siteUrl}/?symbol=${encodeURIComponent(pick.symbol)}&interval=${encodeURIComponent(report.interval)}`,
     ``,
     consensus.disclaimer,
   ];
@@ -386,7 +488,7 @@ export function buildEmailDigest(
 <body style="margin:0;padding:24px;background:#05070b;color:#e2e8f0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
   <div style="max-width:680px;margin:0 auto;background:#0b101b;border:1px solid rgba(56,189,248,0.22);border-radius:18px;padding:24px;">
     <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#38bdf8;margin-bottom:8px;">
-      Tape &amp; Chalk · Hourly 3-Model AI Council (${escapeHtml(report.dataMode.toUpperCase())} · ${report.universeCount} Pairs)
+      Tape &amp; Chalk · Hourly 3-Model AI Day-Trading Council (${escapeHtml(report.dataMode.toUpperCase())} · ${report.universeCount} Pairs · ${escapeHtml(report.interval.toUpperCase())})
     </div>
     <h1 style="margin:0 0 8px 0;font-size:24px;color:#f8fafc;">
       ${escapeHtml(pick.symbol)} (${escapeHtml(pick.name)}) — ${escapeHtml(pick.direction)}
@@ -424,7 +526,7 @@ export function buildEmailDigest(
     </p>
     <div style="margin-top:16px;">
       <a href="${escapeHtml(siteUrl)}/council" style="display:inline-block;padding:10px 16px;background:#34d399;color:#04110b;text-decoration:none;border-radius:999px;font-weight:700;font-size:13px;margin-right:8px;">Open Live Council Desk</a>
-      <a href="${escapeHtml(siteUrl)}/?symbol=${encodeURIComponent(pick.symbol)}" style="display:inline-block;padding:10px 16px;background:#162033;color:#e2e8f0;text-decoration:none;border-radius:999px;font-weight:600;font-size:13px;">Inspect ${escapeHtml(pick.symbol)} Chart</a>
+      <a href="${escapeHtml(siteUrl)}/?symbol=${encodeURIComponent(pick.symbol)}&interval=${encodeURIComponent(report.interval)}" style="display:inline-block;padding:10px 16px;background:#162033;color:#e2e8f0;text-decoration:none;border-radius:999px;font-weight:600;font-size:13px;">Inspect ${escapeHtml(pick.symbol)} Chart</a>
     </div>
     <p style="margin:18px 0 0 0;font-size:11px;color:#64748b;line-height:1.5;">
       ${escapeHtml(consensus.disclaimer)}

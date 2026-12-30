@@ -3,10 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readLatestCouncilReport, saveCouncilArtifacts } from "../src/data/council-store";
+import { loadMarketBars } from "../src/data/providers";
 import { scanMarketUniverse } from "../src/data/scanner-loader";
 import { parseInterval } from "../src/lib/interval";
 import { getSiteUrl } from "../src/lib/site-url";
 import { dispatchCouncilNotifications } from "../src/notify/dispatch";
+import { renderCouncilVisualArtifacts } from "../src/notify/pdf-report";
 import {
   buildCouncilReport,
   evaluateCouncilAgreement,
@@ -19,9 +21,11 @@ import {
   type ModificationCategory,
   type ParsedModelVote,
   type RoundSeatPosition,
+  type TechnicalMetricsSnapshot,
 } from "../src/quant/council";
+import { analyzeMarket } from "../src/quant/engine";
 import { formatPrice } from "../src/quant/format";
-import { formatCouncilMarketDossier, type PairScanItem } from "../src/quant/scanner";
+import { formatCouncilMarketDossier, scoreCandidate, type PairScanItem } from "../src/quant/scanner";
 import type { Interval } from "../src/quant/types";
 
 interface AskPyResult {
@@ -57,25 +61,25 @@ const SEAT_CONFIGS: SeatConfig[] = [
   {
     seatId: "gemini",
     family: "Google Gemini",
-    role: "Lead Quant Architect & Regime Analyst",
+    role: "Lead Day-Trading Quant & Regime Architect",
     focus:
-      "Evaluate trend smoothness (R²), cross-asset breadth, multi-horizon alignment, and clean structural invalidation.",
-    defaultModelLabel: "gemini-4-carbon-medium",
+      "Evaluate intraday trend smoothness (R²), EMA 9/21/50 + Session VWAP alignment, relative volume, and clean intraday structural invalidation.",
+    defaultModelLabel: "gemini-4-neon-xhigh",
   },
   {
     seatId: "claude",
     family: "Anthropic Claude",
-    role: "Risk, Structure & Skeptic Reviewer",
+    role: "Intraday Risk, Structure & Skeptic Reviewer",
     focus:
-      "Challenge weak trends, stretched RSI, extreme volatility, drawdown risk, and enforce strict invalidation & position sizing.",
+      "Challenge extended candles, stretched RSI, noisy chop, oversized stops, and enforce strict intraday risk caps, hard invalidation, and same-day time-stops.",
     defaultModelLabel: "claude-opus-5-6",
   },
   {
     seatId: "codex",
     family: "OpenAI Codex",
-    role: "Execution, Momentum & Asymmetric Setup Strategist",
+    role: "Intraday Execution, Momentum & Payoff Strategist",
     focus:
-      "Focus on actionable entry zones, reward-to-risk asymmetry, momentum confirmation, and avoiding chasing extended candles.",
+      "Focus on crisp day-trade limit entry zones, realistic same-day TP1/TP2 targets inside 1-day expected range, R:R >= 1.8:1, and zero chasing.",
     defaultModelLabel: "gpt-6.3-astra",
   },
 ];
@@ -210,34 +214,44 @@ function buildSeatSnapshots(seatState: Map<CouncilSeatId, SeatRuntimeState>): Co
 
 function buildRound1Prompt(seat: SeatConfig, dossier: string): string {
   return [
-    `You are sitting on the Tape & Chalk 3-Model Quantitative Trading Council as **${seat.family}** (${seat.role}).`,
+    `You are sitting on the Tape & Chalk 3-Model AI **INTRADAY DAY-TRADING** Council as **${seat.family}** (${seat.role}).`,
     `Your analytical lens: ${seat.focus}`,
     ``,
-    `ROUND 1 (BLIND INDEPENDENT ANALYSIS):`,
-    `You do NOT see the other two AI models' picks yet. Analyze the verified live closed-bar market dossier below across ALL crypto pairs, US stocks, and ETFs.`,
-    `Pick the SINGLE highest-quality trading pair setup right now (LONG, SHORT, or WAIT if no setup clears risk/reward discipline).`,
-    `Do NOT invent prices or metrics that contradict the dossier. Ground every level strictly in the provided numbers.`,
+    `STRICT DAY-TRADING MANDATE:`,
+    `- We are strictly looking for a **SAME-DAY / INTRADAY DAY TRADE** (expected hold window **1–6 hours**, flat before equity close / hard intraday time-stop for crypto — NEVER multi-day swing targets!).`,
+    `- Keep TP1 (~1.5R–2.0R) and TP2 (~2.5R–3.5R) realistically reachable inside the asset's **1-Day Expected Range** and intraday ATR(14).`,
+    `- Do NOT run web searches and do NOT read other files in the repository; every verified live closed-bar metric is already in the dossier below.`,
+    `- Ground EVERY price, EMA, VWAP, SMA, RSI, MACD, ATR, and stop strictly in the provided dossier numbers.`,
     ``,
-    `=== VERIFIED MARKET DOSSIER ===`,
+    `ROUND 1 (BLIND INDEPENDENT ANALYSIS):`,
+    `You do NOT see the other two AI models' picks yet. Pick the SINGLE cleanest day-trading setup across crypto, US stocks, and ETFs (LONG, SHORT, or WAIT if no setup meets day-trade R:R discipline).`,
+    ``,
+    `=== VERIFIED INTRADAY MARKET DOSSIER ===`,
     dossier,
     `=== END DOSSIER ===`,
     ``,
-    `Respond ONLY with a single JSON code block matching this exact schema (no extra commentary outside the code block):`,
+    `Respond ONLY with a single JSON code block matching this exact schema (no commentary outside the code block):`,
     "```json",
     JSON.stringify(
       {
         symbol: "EXACT_SYMBOL_FROM_DOSSIER",
         direction: "LONG | SHORT | WAIT",
         confidence: 76,
+        setupStyle: "Intraday VWAP Pullback Continuation | Momentum Flag Reclaim | Session Range Breakout | Mean-Reversion Fade | Stand Aside",
+        executionTrigger: "Exact condition to enter (e.g. Limit pullback to EMA9/VWAP zone with closed bar holding above invalidation; cancel if price runs above TP1 first).",
         entryZone: "$priceA - $priceB",
         invalidationLevel: "$stopPrice (closed bar)",
-        targetZone: "$targetA - $targetB",
+        targetZone: "$tp1Price - $tp2Price",
+        takeProfit1: "$tp1Price",
+        takeProfit2: "$tp2Price",
+        timeStopRule: "Hard 4-6h intraday time-stop (or flatten 15 min before 16:00 ET regular close for US equities).",
+        beginnerTakeaway: "2-3 plain-English sentences explaining to a beginner WHY this day trade was chosen, what the chart indicators confirm, and what proves the trade wrong.",
         technicalAnalysis:
-          "3-4 sentences synthesizing trend smoothness R², SMA20/50 alignment, RSI, Bollinger %B/squeeze, MACD, and price structure.",
+          "3-4 sentences synthesizing EMA 9/21/SMA 50, Session VWAP distance, 20-bar trend R², Wilder RSI(14), MACD histogram, Bollinger %B, RVOL, and intraday ATR structure.",
         otherAnalysis:
-          "2-3 sentences covering realized volatility, 14d expected move, Sharpe/drawdown, benchmark beta/correlation, and macro/crypto risk.",
-        keyObjections: ["Concrete risk or reason another candidate in the shortlist is weaker"],
-        proposedModifications: ["Concrete risk control, entry discipline, or sizing rule you want enforced"],
+          "2-3 sentences covering 1-day expected range vs targets, session liquidity/equity hours vs 24/7 crypto, drawdown/volatility risk, and cross-asset breadth.",
+        keyObjections: ["Concrete intraday risk or reason another shortlist candidate is weaker"],
+        proposedModifications: ["Concrete intraday risk control, limit entry discipline, sizing cap, or time-stop rule you insist on"],
         signedOff: false,
       },
       null,
@@ -258,8 +272,9 @@ function buildDebateRoundPrompt(params: {
     .map(({ seat, vote }) =>
       [
         `### ${seat.family} (${seat.role})`,
-        `- Pick: ${vote.symbol} ${vote.direction} · Confidence: ${vote.confidence}% · SignedOff: ${vote.signedOff}`,
-        `- Levels: Entry ${vote.entryZone} | Invalidation ${vote.invalidationLevel} | Target ${vote.targetZone}`,
+        `- Pick: ${vote.symbol} ${vote.direction} · Confidence: ${vote.confidence}% · Style: ${vote.setupStyle ?? "Day Trade"} · SignedOff: ${vote.signedOff}`,
+        `- Levels: Entry ${vote.entryZone} | Stop ${vote.invalidationLevel} | TP1 ${vote.takeProfit1 ?? "N/A"} | TP2 ${vote.takeProfit2 ?? vote.targetZone}`,
+        `- Trigger: ${vote.executionTrigger ?? "N/A"} | Time-Stop: ${vote.timeStopRule ?? "Same-day"}`,
         `- Technical: ${vote.technicalAnalysis}`,
         `- Other Analysis: ${vote.otherAnalysis}`,
         `- Objections: ${vote.keyObjections.join(" ; ") || "None"}`,
@@ -270,19 +285,20 @@ function buildDebateRoundPrompt(params: {
 
   const finalRoundNote =
     params.roundNumber >= params.maxRounds
-      ? "This is the FINAL round. If you agree with a converged pair, direction, entry zone, and risk modifications, set `signedOff: true`. If a genuine unresolved disagreement remains, keep `signedOff: false` and state your exact dissent clearly."
-      : "Critically examine the other two models' picks, objections, and proposed modifications. Concede if another model's evidence is stronger, OR defend your pick with numbers from the dossier and propose concrete modifications (entry zone, invalidation level, position size cap, or confidence haircut) that could achieve unanimous 3/3 agreement. Set `signedOff: true` ONLY if you endorse the emerging consensus pair, direction, entry zone, and risk modifications.";
+      ? "This is the FINAL round. If you endorse the converged DAY-TRADE pair, direction, entry zone, tight intraday stop, realistic same-day TP1/TP2, and risk modifications, set `signedOff: true`. If a genuine unresolved disagreement remains, keep `signedOff: false` and state your exact dissent clearly."
+      : "Critically examine the other two models' day-trade picks, objections, and modifications. Enforce strict intraday discipline (targets must fit 1-day range, hold 1-6h, clear limit entry + hard stop + time-stop). Concede if a peer's numbers are stronger, OR defend your pick with exact dossier figures and propose concrete modifications to reach unanimous 3/3 agreement. Set `signedOff: true` ONLY if you endorse the emerging consensus.";
 
   return [
-    `ROUND ${params.roundNumber} OF ${params.maxRounds} — CROSS-EXAMINATION & MODIFICATIONS`,
+    `ROUND ${params.roundNumber} OF ${params.maxRounds} — INTRADAY DAY-TRADING CROSS-EXAMINATION & MODIFICATIONS`,
     `You are **${params.seat.family}** (${params.seat.role}).`,
+    `Do NOT run web searches and do NOT read other files; use only the verified dossier below.`,
     finalRoundNote,
     ``,
     `=== ALL 3 MODELS' PREVIOUS ROUND POSITIONS ===`,
     peerBlocks,
     `=== END PREVIOUS POSITIONS ===`,
     ``,
-    `Full verified market dossier (every price, SMA, MACD, R², RSI, volatility, and drawdown claim must match these exact numbers):`,
+    `Verified intraday market dossier:`,
     params.dossier,
     ``,
     `Respond ONLY with a single JSON code block using the exact same schema:`,
@@ -291,14 +307,20 @@ function buildDebateRoundPrompt(params: {
       {
         symbol: "FINAL_SYMBOL",
         direction: "LONG | SHORT | WAIT",
-        confidence: 72,
+        confidence: 74,
+        setupStyle: "Intraday VWAP Pullback Continuation",
+        executionTrigger: "Concise agreed limit entry trigger.",
         entryZone: "$priceA - $priceB",
         invalidationLevel: "$stopPrice (closed bar)",
-        targetZone: "$targetA - $targetB",
-        technicalAnalysis: "Updated technical synthesis incorporating peer debate.",
-        otherAnalysis: "Updated risk/macro/structure synthesis incorporating peer objections.",
-        keyObjections: ["Any remaining risk or counter-argument worth flagging"],
-        proposedModifications: ["Every concrete modification you adopted or insist on for consensus"],
+        targetZone: "$tp1Price - $tp2Price",
+        takeProfit1: "$tp1Price",
+        takeProfit2: "$tp2Price",
+        timeStopRule: "Agreed intraday time-stop rule.",
+        beginnerTakeaway: "2-3 plain-English sentences explaining the final agreed day trade for a beginner.",
+        technicalAnalysis: "Updated intraday technical synthesis incorporating peer debate.",
+        otherAnalysis: "Updated intraday risk/volatility/liquidity synthesis incorporating peer objections.",
+        keyObjections: ["Any remaining intraday risk or counter-argument worth flagging"],
+        proposedModifications: ["Every concrete modification you adopted or insist on for consensus (keep concise, 3-5 crisp rules)"],
         signedOff: true,
       },
       null,
@@ -347,7 +369,7 @@ async function runSeatRound(params: {
   status: "participated" | "fallback" | "unavailable";
   error?: string;
 }> {
-  const geminiModel = process.env.COUNCIL_GEMINI_MODEL?.trim() || "gemini-4-carbon-medium";
+  const geminiModel = process.env.COUNCIL_GEMINI_MODEL?.trim() || "gemini-4-neon-xhigh";
   let status: "participated" | "fallback" | "unavailable" = params.wasFallback
     ? "fallback"
     : "participated";
@@ -456,9 +478,39 @@ async function runSeatRound(params: {
   }
 }
 
+function buildTechnicalMetrics(item: PairScanItem): TechnicalMetricsSnapshot {
+  return {
+    ema9: item.ema9,
+    ema21: item.ema21,
+    sma20: item.sma20,
+    sma50: item.sma50,
+    vwap: item.vwap,
+    priceVsVwapPct: item.priceVsVwapPct,
+    rsi14: item.rsi14,
+    macdHistogram: item.macdHistogram,
+    atr14: item.atr14,
+    atrPct: item.atrPct,
+    rvol: item.rvol,
+    rsqr20: item.rsqr20,
+    beta20: item.beta20,
+    bollingerPctB: item.bollingerPctB,
+    bandwidthPercentile: item.bandwidthPercentile,
+    sessionHigh: item.sessionHigh,
+    sessionLow: item.sessionLow,
+    recentFloor: item.recentFloor,
+    recentCeiling: item.recentCeiling,
+    annualizedVol: item.annualizedVol,
+    sharpeRatio: item.sharpeRatio,
+    maxDrawdown: item.maxDrawdown,
+    regimeLabel: item.regimeLabel,
+    opportunityScore: item.opportunityScore,
+    grade: item.grade,
+  };
+}
+
 /**
- * Re-synthesizes and re-renders artifacts from the already-recorded real 3-model debate
- * (`data/council/latest.json`) using the current consensus & Block Kit logic (useful after formatter/math upgrades).
+ * Re-synthesizes and re-renders artifacts (including 4-page visual PDF & hero chart PNG)
+ * from the already-recorded real 3-model debate (`data/council/latest.json`).
  */
 async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
   const existing = readLatestCouncilReport();
@@ -471,9 +523,7 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     symbol: s.finalPick.symbol,
     direction: s.finalPick.direction,
     confidence: s.confidence,
-    entryZone:
-      s.proposedModifications.find((m) => /\$694\.90/.test(m))?.match(/\$\d+(?:\.\d+)?\s*-\s*\$\d+(?:\.\d+)?/)?.[0] ??
-      existing.consensus.recommendedPair.entryZone,
+    entryZone: existing.consensus.recommendedPair.entryZone,
     invalidationLevel: existing.consensus.recommendedPair.invalidationLevel,
     targetZone: existing.consensus.recommendedPair.targetZone,
     technicalAnalysis: s.technicalAnalysis,
@@ -483,7 +533,6 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     signedOff: s.signedOff,
   }));
 
-  // Collect ALL proposed modifications from all active seats without .slice(0, 2) truncation
   const allMods: CouncilModification[] = [];
   const seenNorm = new Set<string>();
   let modId = 1;
@@ -510,15 +559,41 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     idx === existing.rounds.length - 1 ? { ...r, modifications: allMods } : r,
   );
 
+  // Fetch fresh closed bars for the winning pair so PDF charts render real price action
+  const market = await loadMarketBars({
+    symbol: existing.consensus.recommendedPair.symbol,
+    interval: existing.interval,
+    bypassCache: true,
+  });
+  const snap = analyzeMarket({
+    instrument: market.instrument,
+    interval: market.interval,
+    bars: market.bars,
+    source: market.source,
+    warnings: market.warnings,
+  });
+  const scored = scoreCandidate(snap);
+
   const plan = synthesizeConsensusTradePlan({
     votes: syntheticVotes,
     direction: existing.consensus.recommendedPair.direction,
     fallbackCurrentPrice: existing.consensus.recommendedPair.currentPrice,
-    fallbackInvalidation: existing.consensus.recommendedPair.currentPrice * 0.93,
-    fallbackTarget: existing.consensus.recommendedPair.currentPrice * 1.08,
-    annualizedVol: 0.376,
+    fallbackInvalidation: scored.invalidationLevel,
+    fallbackTarget: scored.targetReference,
+    annualizedVol: scored.annualizedVol,
     formatPriceFn: formatPrice,
   });
+
+  // Preserve the latest 24-pair scanner matrix if available so Page 2 Top-10 chart renders in reprocess mode too
+  let cachedScanSummary = null;
+  const cachedScanPath = path.join(process.cwd(), "data", "council", "tmp", "latest-scan.json");
+  if (fs.existsSync(cachedScanPath)) {
+    try {
+      cachedScanSummary = JSON.parse(fs.readFileSync(cachedScanPath, "utf8"));
+    } catch {
+      cachedScanSummary = null;
+    }
+  }
 
   const emailTarget = process.env.COUNCIL_EMAIL_TO?.trim() || "";
   const rebuilt = buildCouncilReport({
@@ -528,7 +603,7 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     universeCount: existing.universeCount,
     shortlistSymbols: existing.shortlistSymbols,
     dataMode: existing.dataMode,
-    annualizedVol: 0.376,
+    annualizedVol: scored.annualizedVol,
     seats: existing.seats,
     rounds: updatedRounds,
     recommendedPair: {
@@ -536,8 +611,13 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
       entryZone: plan.entryZone,
       invalidationLevel: plan.invalidationLevel,
       targetZone: plan.targetZone,
+      takeProfit1: plan.takeProfit1,
+      takeProfit2: plan.takeProfit2,
+      intradayExpectedMovePct:
+        existing.consensus.recommendedPair.intradayExpectedMovePct ?? scored.intradayExpectedMovePct,
       riskRewardEstimate: plan.riskRewardEstimate,
       positionSizeGuidance: plan.positionSizeGuidance,
+      technicalMetrics: existing.consensus.recommendedPair.technicalMetrics ?? buildTechnicalMetrics(scored),
     },
     technicalAnalysisSummary: existing.consensus.technicalAnalysisSummary,
     otherAnalysisSummary: existing.consensus.otherAnalysisSummary,
@@ -545,15 +625,30 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     emailTarget,
   });
 
+  const visual = await renderCouncilVisualArtifacts({
+    report: rebuilt,
+    snapshot: snap,
+    scanSummary: cachedScanSummary,
+    outputDir: path.join(process.cwd(), "data", "council"),
+    siteUrl,
+  });
+
   rebuilt.delivery = noNotify
-    ? { slack: { status: "skipped" }, email: { target: emailTarget ? "configured" : "", status: "skipped" } }
-    : await dispatchCouncilNotifications(rebuilt, { siteUrl });
+    ? {
+        slack: { status: "skipped", pdfPath: visual.pdfPath, chartPath: visual.chartPngPath },
+        email: { target: emailTarget ? "configured" : "", status: "skipped" },
+      }
+    : await dispatchCouncilNotifications(rebuilt, {
+        siteUrl,
+        pdfPath: visual.pdfPath,
+        chartImagePath: visual.chartPngPath,
+      });
 
   const paths = saveCouncilArtifacts(rebuilt, siteUrl);
   console.log(
-    `[council] Reprocessed ${rebuilt.runId}: ${rebuilt.consensus.recommendedPair.symbol} ${rebuilt.consensus.recommendedPair.direction} | Entry ${rebuilt.consensus.recommendedPair.entryZone} | R:R ${rebuilt.consensus.recommendedPair.riskRewardEstimate} | Mods ${rebuilt.consensus.modificationsApplied.length}`,
+    `[council] Reprocessed ${rebuilt.runId}: ${rebuilt.consensus.recommendedPair.symbol} ${rebuilt.consensus.recommendedPair.direction} | PDF=${visual.ok ? `${visual.pdfBytes}B` : visual.error} | Slack=${rebuilt.delivery.slack.status} (pdfUploaded=${Boolean(rebuilt.delivery.slack.pdfUploaded)})`,
   );
-  console.log(`Saved: ${paths.jsonPath}, ${paths.slackJsonPath}, ${paths.slackMdPath}`);
+  console.log(`Saved: ${paths.jsonPath}, ${paths.slackJsonPath}, ${paths.slackMdPath}${visual.pdfPath ? `, ${visual.pdfPath}` : ""}`);
 }
 
 async function main() {
@@ -561,9 +656,9 @@ async function main() {
   loadLocalEnvFiles(cwd);
 
   const args = process.argv.slice(2);
-  const interval: Interval = parseInterval(parseArg(args, "--interval"), "1d");
+  const interval: Interval = parseInterval(parseArg(args, "--interval"), "15m");
   const maxRounds = Math.max(1, Math.min(4, Number(parseArg(args, "--max-rounds") ?? 3) || 3));
-  const timeoutSec = Math.max(60, Math.min(600, Number(parseArg(args, "--timeout") ?? 240) || 240));
+  const timeoutSec = Math.max(60, Math.min(600, Number(parseArg(args, "--timeout") ?? 420) || 420));
   const forceFixture = args.includes("--fixture");
   const scanOnly = args.includes("--scan-only");
   const reprocessOnly = args.includes("--reprocess");
@@ -576,8 +671,8 @@ async function main() {
     return;
   }
 
-  console.log(`[council] Scanning 24 trading pairs on ${interval} closed bars (fixture=${forceFixture})...`);
-  const { summary } = await scanMarketUniverse({
+  console.log(`[council] Scanning 24 trading pairs on ${interval} closed bars (day-trading mode, fixture=${forceFixture})...`);
+  const { summary, snapshots } = await scanMarketUniverse({
     interval,
     forceFixture,
     bypassCache: true,
@@ -845,6 +940,12 @@ async function main() {
 
   const generatedAt = new Date().toISOString();
   const emailTarget = process.env.COUNCIL_EMAIL_TO?.trim() || "";
+  const isDayTrade = interval === "15m" || interval === "1h";
+
+  const setupStyle = agreeingVotes.find((v) => v.setupStyle)?.setupStyle;
+  const executionTrigger = agreeingVotes.find((v) => v.executionTrigger)?.executionTrigger;
+  const timeStopRule = agreeingVotes.find((v) => v.timeStopRule)?.timeStopRule;
+  const beginnerTakeaway = agreeingVotes.find((v) => v.beginnerTakeaway)?.beginnerTakeaway;
 
   const report = buildCouncilReport({
     runId,
@@ -861,6 +962,8 @@ async function main() {
       name: winningItem.name,
       assetClass: winningItem.assetClass,
       direction: agreement.agreedDirection,
+      setupStyle: setupStyle ?? (isDayTrade ? "Intraday Momentum / VWAP Structure" : undefined),
+      executionTrigger,
       currentPrice: winningItem.lastClose,
       entryZone: matchedItem ? synthesizedPlan.entryZone : `$${formatPrice(winningItem.lastClose)}`,
       invalidationLevel: matchedItem
@@ -869,12 +972,23 @@ async function main() {
       targetZone: matchedItem
         ? synthesizedPlan.targetZone
         : `$${formatPrice(winningItem.targetReference)}`,
+      takeProfit1: matchedItem ? synthesizedPlan.takeProfit1 : `$${formatPrice(winningItem.targetReference)}`,
+      takeProfit2: matchedItem ? synthesizedPlan.takeProfit2 : `$${formatPrice(winningItem.targetReference)}`,
       expected14dMovePct: winningItem.expected14dMovePct,
+      intradayExpectedMovePct: winningItem.intradayExpectedMovePct,
       riskRewardEstimate: matchedItem
         ? synthesizedPlan.riskRewardEstimate
         : `${winningItem.riskRewardRatio.toFixed(2)} : 1`,
       positionSizeGuidance: synthesizedPlan.positionSizeGuidance,
-      timeHorizon: interval === "1h" ? "12-48 hours" : "5-14 trading days",
+      timeHorizon:
+        interval === "15m"
+          ? "1-6 hours (same-day intraday)"
+          : interval === "1h"
+            ? "2-8 hours (same-day intraday)"
+            : "5-14 trading days",
+      timeStopRule,
+      beginnerTakeaway,
+      technicalMetrics: buildTechnicalMetrics(winningItem),
     },
     technicalAnalysisSummary,
     otherAnalysisSummary,
@@ -882,17 +996,40 @@ async function main() {
     emailTarget,
   });
 
+  // Render the 4-Page Visual PDF Dossier + Inline Hero Technical Chart PNG from live bars
+  const winningSnapshot =
+    snapshots.find((s) => s.instrument.symbol === winningItem.symbol) ?? snapshots[0] ?? null;
+  console.log(`[council] Rendering 4-page visual Day-Trading PDF Dossier & annotated chart PNG...`);
+  const visual = await renderCouncilVisualArtifacts({
+    report,
+    snapshot: winningSnapshot,
+    scanSummary: summary,
+    outputDir: path.join(cwd, "data", "council"),
+    siteUrl,
+  });
+  if (visual.ok) {
+    console.log(
+      `[council] Visual dossier ready: PDF=${visual.pdfPath} (${visual.pdfBytes} bytes)${visual.chartPngPath ? ` · Chart=${visual.chartPngPath} (${visual.chartPngBytes} bytes)` : ""}`,
+    );
+  } else {
+    console.warn(`[council] PDF render warning: ${visual.error}`);
+  }
+
   if (!noNotify) {
-    report.delivery = await dispatchCouncilNotifications(report, { siteUrl });
+    report.delivery = await dispatchCouncilNotifications(report, {
+      siteUrl,
+      pdfPath: visual.pdfPath,
+      chartImagePath: visual.chartPngPath,
+    });
   } else {
     report.delivery = {
-      slack: { status: "skipped" },
+      slack: { status: "skipped", pdfPath: visual.pdfPath, chartPath: visual.chartPngPath },
       email: { target: emailTarget ? "configured" : "", status: "skipped" },
     };
   }
 
   const paths = saveCouncilArtifacts(report, siteUrl);
-  console.log(`\n=== TAPE & CHALK 3-MODEL COUNCIL COMPLETE ===`);
+  console.log(`\n=== TAPE & CHALK 3-MODEL DAY-TRADING COUNCIL COMPLETE ===`);
   console.log(
     `Recommended Pair: ${report.consensus.recommendedPair.symbol} (${report.consensus.recommendedPair.name}) — ${report.consensus.recommendedPair.direction}`,
   );
@@ -906,17 +1043,17 @@ async function main() {
     );
   }
   console.log(
-    `Entry ${report.consensus.recommendedPair.entryZone} | Stop ${report.consensus.recommendedPair.invalidationLevel} | Target ${report.consensus.recommendedPair.targetZone} | R:R ${report.consensus.recommendedPair.riskRewardEstimate}`,
+    `Entry ${report.consensus.recommendedPair.entryZone} | Stop ${report.consensus.recommendedPair.invalidationLevel} | Targets ${report.consensus.recommendedPair.targetZone} | R:R ${report.consensus.recommendedPair.riskRewardEstimate}`,
   );
   console.log(
     `Modifications captured: ${report.consensus.modificationsApplied.length}`,
   );
   console.log(
-    `Slack Delivery: ${report.delivery.slack.status}${report.delivery.slack.error ? ` (${report.delivery.slack.error})` : ""}`,
+    `Slack Delivery: ${report.delivery.slack.status} (pdfUploaded=${Boolean(report.delivery.slack.pdfUploaded)}${report.delivery.slack.pdfFileId ? `, pdfFileId=${report.delivery.slack.pdfFileId}` : ""})${report.delivery.slack.error ? ` [${report.delivery.slack.error}]` : ""}`,
   );
   console.log(`Email Delivery: ${report.delivery.email.status}`);
   console.log(
-    `Saved artifacts:\n  JSON:  ${paths.jsonPath}\n  Slack: ${paths.slackJsonPath}\n  MD:    ${paths.slackMdPath}\n  Email: ${paths.emailHtmlPath}`,
+    `Saved artifacts:\n  JSON:  ${paths.jsonPath}\n  Slack: ${paths.slackJsonPath}\n  MD:    ${paths.slackMdPath}\n  Email: ${paths.emailHtmlPath}${visual.pdfPath ? `\n  PDF:   ${visual.pdfPath}` : ""}${visual.chartPngPath ? `\n  Chart: ${visual.chartPngPath}` : ""}`,
   );
 }
 

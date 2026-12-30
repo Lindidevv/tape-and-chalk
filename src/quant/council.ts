@@ -22,9 +22,15 @@ export interface ParsedModelVote {
   symbol: string;
   direction: TradeDirection;
   confidence: number;
+  setupStyle?: string;
+  executionTrigger?: string;
   entryZone: string;
   invalidationLevel: string;
   targetZone: string;
+  takeProfit1?: string;
+  takeProfit2?: string;
+  timeStopRule?: string;
+  beginnerTakeaway?: string;
   technicalAnalysis: string;
   otherAnalysis: string;
   keyObjections: string[];
@@ -74,19 +80,55 @@ export interface CouncilDebateRound {
   modifications: CouncilModification[];
 }
 
+export interface TechnicalMetricsSnapshot {
+  ema9: number | null;
+  ema21: number | null;
+  sma20: number | null;
+  sma50: number | null;
+  vwap: number | null;
+  priceVsVwapPct: number | null;
+  rsi14: number | null;
+  macdHistogram: number | null;
+  atr14: number | null;
+  atrPct: number | null;
+  rvol: number | null;
+  rsqr20: number | null;
+  beta20: number | null;
+  bollingerPctB: number | null;
+  bandwidthPercentile: number | null;
+  sessionHigh: number;
+  sessionLow: number;
+  recentFloor: number;
+  recentCeiling: number;
+  annualizedVol: number;
+  sharpeRatio: number | null;
+  maxDrawdown: number;
+  regimeLabel: string;
+  opportunityScore: number;
+  grade: string;
+}
+
 export interface RecommendedPairPlan {
   symbol: string;
   name: string;
   assetClass: AssetClass;
   direction: TradeDirection;
+  setupStyle?: string;
+  executionTrigger?: string;
   currentPrice: number;
   entryZone: string;
   invalidationLevel: string;
   targetZone: string;
+  takeProfit1?: string;
+  takeProfit2?: string;
   expected14dMovePct: number;
+  intradayExpectedMovePct?: number;
   riskRewardEstimate: string;
   positionSizeGuidance: string;
   timeHorizon: string;
+  timeStopRule?: string;
+  beginnerTakeaway?: string;
+  technicalMetrics?: TechnicalMetricsSnapshot;
 }
 
 export interface ConfidenceBreakdown {
@@ -109,6 +151,11 @@ export interface DeliveryChannelStatus {
   target?: string;
   messageId?: string;
   previewPath?: string;
+  pdfUploaded?: boolean;
+  pdfFileId?: string;
+  pdfPath?: string;
+  chartFileId?: string;
+  chartPath?: string;
   error?: string;
 }
 
@@ -200,13 +247,24 @@ export function parseModelVoteJson(rawOutput: string): ParsedModelVote {
     throw new Error("Structured JSON vote is missing required fields (symbol, confidence, technicalAnalysis).");
   }
 
+  const optString = (raw: unknown): string | undefined => {
+    const s = String(raw ?? "").trim();
+    return s.length > 0 ? s : undefined;
+  };
+
   return {
     symbol,
     direction: normalizeDirection(parsed.direction),
     confidence: Math.round(clamp(confidenceRaw, 0, 100)),
+    setupStyle: optString(parsed.setupStyle),
+    executionTrigger: optString(parsed.executionTrigger),
     entryZone: String(parsed.entryZone ?? "Near last closed bar").trim(),
     invalidationLevel: String(parsed.invalidationLevel ?? "Below 20-bar structure").trim(),
-    targetZone: String(parsed.targetZone ?? "14-day expected volatility range").trim(),
+    targetZone: String(parsed.targetZone ?? "Intraday expected volatility range").trim(),
+    takeProfit1: optString(parsed.takeProfit1),
+    takeProfit2: optString(parsed.takeProfit2),
+    timeStopRule: optString(parsed.timeStopRule),
+    beginnerTakeaway: optString(parsed.beginnerTakeaway),
     technicalAnalysis,
     otherAnalysis: otherAnalysis || "Risk/volatility profile consistent with closed-bar quant dossier.",
     keyObjections: normalizeStringArray(parsed.keyObjections),
@@ -401,6 +459,8 @@ export function synthesizeConsensusTradePlan(params: {
   entryZone: string;
   invalidationLevel: string;
   targetZone: string;
+  takeProfit1: string;
+  takeProfit2: string;
   riskRewardEstimate: string;
   positionSizeGuidance: string;
 } {
@@ -513,6 +573,18 @@ export function synthesizeConsensusTradePlan(params: {
     entryZone,
     invalidationLevel,
     targetZone,
+    takeProfit1:
+      direction === "WAIT"
+        ? "Wait for trigger"
+        : direction === "SHORT"
+          ? `$${formatPriceFn(targetHigh)}`
+          : `$${formatPriceFn(targetLow)}`,
+    takeProfit2:
+      direction === "WAIT"
+        ? "Wait for trigger"
+        : direction === "SHORT"
+          ? `$${formatPriceFn(targetLow)}`
+          : `$${formatPriceFn(targetHigh)}`,
     riskRewardEstimate,
     positionSizeGuidance,
   };

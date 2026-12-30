@@ -16,12 +16,33 @@ export type SlackCliPostFn = (params: {
   blocks: Array<Record<string, unknown>>;
 }) => Promise<{ ok: boolean; ts?: string; channel?: string; error?: string }>;
 
+export interface SlackUploadFileSpec {
+  filePath: string;
+  filename: string;
+  title: string;
+  contentType: string;
+}
+
+export type SlackCliUploadFn = (params: {
+  slackBin: string;
+  projectDir: string;
+  appId: string;
+  teamId?: string;
+  channelId: string;
+  files: SlackUploadFileSpec[];
+  initialComment: string;
+  fetchImpl: typeof fetch;
+}) => Promise<{ ok: boolean; fileIds?: string[]; error?: string }>;
+
 export interface DispatchOptions {
   env?: Record<string, string | undefined>;
   siteUrl?: string;
   fetchImpl?: typeof fetch;
   slackCliPostImpl?: SlackCliPostFn;
+  slackCliUploadImpl?: SlackCliUploadFn;
   emailTarget?: string;
+  pdfPath?: string;
+  chartImagePath?: string;
 }
 
 function resolveSlackCliBin(env: Record<string, string | undefined>): string {
@@ -39,6 +60,52 @@ function resolveSlackCliBin(env: Record<string, string | undefined>): string {
   return "slack";
 }
 
+function runSlackCliJson(
+  slackBin: string,
+  projectDir: string,
+  args: string[],
+): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const child = spawn(slackBin, args, {
+      cwd: projectDir,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => {
+      stdout += d.toString("utf8");
+    });
+    child.stderr.on("data", (d) => {
+      stderr += d.toString("utf8");
+    });
+    child.on("error", (err) => {
+      resolve({ ok: false, error: `Failed to spawn Slack CLI: ${err.message}` });
+    });
+    child.on("close", () => {
+      const lines = stdout
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        try {
+          const parsed = JSON.parse(lines[i]!) as Record<string, unknown>;
+          if (typeof parsed.ok === "boolean") {
+            resolve(parsed);
+            return;
+          }
+        } catch {
+          // continue scanning upward for JSON output
+        }
+      }
+      resolve({
+        ok: false,
+        error: `Slack CLI returned non-JSON: ${(stderr || stdout).slice(0, 220)}`,
+      });
+    });
+  });
+}
+
 async function runSlackCliPost(params: {
   slackBin: string;
   projectDir: string;
@@ -48,61 +115,18 @@ async function runSlackCliPost(params: {
   text: string;
   blocks: Array<Record<string, unknown>>;
 }): Promise<{ ok: boolean; ts?: string; channel?: string; error?: string }> {
-  const postChunk = (payload: Record<string, unknown>) =>
-    new Promise<{ ok: boolean; ts?: string; channel?: string; error?: string }>((resolve) => {
-      const args = ["api", "chat.postMessage", `--app=${params.appId}`];
-      if (params.teamId) args.push(`--team=${params.teamId}`);
-      args.push("--json", JSON.stringify(payload));
-
-      const child = spawn(params.slackBin, args, {
-        cwd: params.projectDir,
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-      });
-
-      let stdout = "";
-      let stderr = "";
-      child.stdout.on("data", (d) => {
-        stdout += d.toString("utf8");
-      });
-      child.stderr.on("data", (d) => {
-        stderr += d.toString("utf8");
-      });
-      child.on("error", (err) => {
-        resolve({ ok: false, error: `Failed to spawn Slack CLI: ${err.message}` });
-      });
-      child.on("close", () => {
-        const lines = stdout
-          .split(/\r?\n/)
-          .map((l) => l.trim())
-          .filter(Boolean);
-        for (let i = lines.length - 1; i >= 0; i--) {
-          try {
-            const parsed = JSON.parse(lines[i]!) as {
-              ok?: boolean;
-              ts?: string;
-              channel?: string;
-              error?: string;
-            };
-            if (typeof parsed.ok === "boolean") {
-              resolve({
-                ok: parsed.ok,
-                ts: parsed.ts,
-                channel: parsed.channel,
-                error: parsed.error,
-              });
-              return;
-            }
-          } catch {
-            // scan upward for JSON payload
-          }
-        }
-        resolve({
-          ok: false,
-          error: `Slack CLI returned non-JSON: ${(stderr || stdout).slice(0, 200)}`,
-        });
-      });
-    });
+  const postChunk = async (payload: Record<string, unknown>) => {
+    const args = ["api", "chat.postMessage", `--app=${params.appId}`];
+    if (params.teamId) args.push(`--team=${params.teamId}`);
+    args.push("--json", JSON.stringify(payload));
+    const parsed = await runSlackCliJson(params.slackBin, params.projectDir, args);
+    return {
+      ok: Boolean(parsed.ok),
+      ts: typeof parsed.ts === "string" ? parsed.ts : undefined,
+      channel: typeof parsed.channel === "string" ? parsed.channel : undefined,
+      error: typeof parsed.error === "string" ? parsed.error : undefined,
+    };
+  };
 
   // Stay well below Windows's 32 KiB CreateProcess command-line ceiling by threading overflow blocks if large
   const fullPayload = {
@@ -114,7 +138,6 @@ async function runSlackCliPost(params: {
     return postChunk(fullPayload);
   }
 
-  // Split into primary summary blocks + threaded follow-up blocks
   const primaryBlocks: Array<Record<string, unknown>> = [];
   const overflowBlocks: Array<Record<string, unknown>> = [];
   let runningLen = params.text.length + 256;
@@ -137,7 +160,6 @@ async function runSlackCliPost(params: {
     return primaryRes;
   }
 
-  // Post overflow blocks cleanly in thread under the primary message
   let chunk: Array<Record<string, unknown>> = [];
   let chunkLen = 256;
   for (const blk of overflowBlocks) {
@@ -146,7 +168,7 @@ async function runSlackCliPost(params: {
       await postChunk({
         channel: params.channelId,
         thread_ts: primaryRes.ts,
-        text: "Continued council modifications & details",
+        text: "Continued council details",
         blocks: chunk,
       });
       chunk = [blk];
@@ -160,7 +182,7 @@ async function runSlackCliPost(params: {
     await postChunk({
       channel: params.channelId,
       thread_ts: primaryRes.ts,
-      text: "Continued council modifications & details",
+      text: "Continued council details",
       blocks: chunk,
     });
   }
@@ -169,13 +191,206 @@ async function runSlackCliPost(params: {
 }
 
 /**
+ * Official Slack 3-step External File Upload (`files.getUploadURLExternal` -> binary POST -> `files.completeUploadExternal`)
+ * via authenticated local Slack CLI app (`files:write` bot scope).
+ */
+async function runSlackCliFileUpload(params: {
+  slackBin: string;
+  projectDir: string;
+  appId: string;
+  teamId?: string;
+  channelId: string;
+  files: SlackUploadFileSpec[];
+  initialComment: string;
+  fetchImpl: typeof fetch;
+}): Promise<{ ok: boolean; fileIds?: string[]; error?: string }> {
+  const uploaded: Array<{ id: string; title: string }> = [];
+
+  for (const file of params.files) {
+    if (!fs.existsSync(file.filePath)) continue;
+    const bytes = fs.readFileSync(file.filePath);
+    if (bytes.length === 0) continue;
+
+    // Step 1: Request pre-signed edge upload URL (form-encoded positional key=value)
+    const getArgs = ["api", "files.getUploadURLExternal", `--app=${params.appId}`];
+    if (params.teamId) getArgs.push(`--team=${params.teamId}`);
+    getArgs.push(`filename=${file.filename}`, `length=${bytes.length}`);
+
+    const urlRes = await runSlackCliJson(params.slackBin, params.projectDir, getArgs);
+    const uploadUrl = typeof urlRes.upload_url === "string" ? urlRes.upload_url : "";
+    const fileId = typeof urlRes.file_id === "string" ? urlRes.file_id : "";
+    if (!urlRes.ok || !uploadUrl || !fileId) {
+      return {
+        ok: false,
+        error: `files.getUploadURLExternal failed for ${file.filename}: ${String(urlRes.error ?? "missing upload_url")}`,
+      };
+    }
+
+    // Step 2: Upload raw binary file bytes to Slack's edge upload URL
+    const putRes = await params.fetchImpl(uploadUrl, {
+      method: "POST",
+      headers: { "Content-Type": file.contentType },
+      body: bytes,
+    });
+    if (!putRes.ok) {
+      const errBody = await putRes.text().catch(() => "");
+      return {
+        ok: false,
+        error: `Slack file binary POST HTTP ${putRes.status} for ${file.filename}: ${errBody.slice(0, 140)}`,
+      };
+    }
+
+    uploaded.push({ id: fileId, title: file.title });
+  }
+
+  if (uploaded.length === 0) {
+    return { ok: false, error: "No readable PDF or chart files to upload." };
+  }
+
+  // Step 3: Complete external upload and share directly into the Slack channel
+  const completeArgs = ["api", "files.completeUploadExternal", `--app=${params.appId}`];
+  if (params.teamId) completeArgs.push(`--team=${params.teamId}`);
+  completeArgs.push(
+    "--json",
+    JSON.stringify({
+      files: uploaded,
+      channel_id: params.channelId,
+      initial_comment: params.initialComment,
+    }),
+  );
+
+  const compRes = await runSlackCliJson(params.slackBin, params.projectDir, completeArgs);
+  if (!compRes.ok) {
+    return {
+      ok: false,
+      error: `files.completeUploadExternal failed: ${String(compRes.error ?? "unknown")}`,
+    };
+  }
+
+  return { ok: true, fileIds: uploaded.map((u) => u.id) };
+}
+
+/**
+ * Official Slack 3-step External File Upload via Bot Token HTTPS (`SLACK_BOT_TOKEN`).
+ */
+async function runSlackBotTokenFileUpload(params: {
+  botToken: string;
+  channelId: string;
+  files: SlackUploadFileSpec[];
+  initialComment: string;
+  fetchImpl: typeof fetch;
+}): Promise<{ ok: boolean; fileIds?: string[]; error?: string }> {
+  const uploaded: Array<{ id: string; title: string }> = [];
+
+  for (const file of params.files) {
+    if (!fs.existsSync(file.filePath)) continue;
+    const bytes = fs.readFileSync(file.filePath);
+    if (bytes.length === 0) continue;
+
+    const form = new URLSearchParams({
+      filename: file.filename,
+      length: String(bytes.length),
+    });
+    const urlHttp = await params.fetchImpl("https://slack.com/api/files.getUploadURLExternal", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.botToken}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+    });
+    const urlJson = (await urlHttp.json()) as {
+      ok?: boolean;
+      upload_url?: string;
+      file_id?: string;
+      error?: string;
+    };
+    if (!urlHttp.ok || !urlJson.ok || !urlJson.upload_url || !urlJson.file_id) {
+      return {
+        ok: false,
+        error: `files.getUploadURLExternal failed: ${urlJson.error ?? `HTTP ${urlHttp.status}`}`,
+      };
+    }
+
+    const putRes = await params.fetchImpl(urlJson.upload_url, {
+      method: "POST",
+      headers: { "Content-Type": file.contentType },
+      body: bytes,
+    });
+    if (!putRes.ok) {
+      return { ok: false, error: `Slack file binary POST HTTP ${putRes.status}` };
+    }
+
+    uploaded.push({ id: urlJson.file_id, title: file.title });
+  }
+
+  if (uploaded.length === 0) {
+    return { ok: false, error: "No readable PDF or chart files to upload." };
+  }
+
+  const compHttp = await params.fetchImpl("https://slack.com/api/files.completeUploadExternal", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.botToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      files: uploaded,
+      channel_id: params.channelId,
+      initial_comment: params.initialComment,
+    }),
+  });
+  const compJson = (await compHttp.json()) as { ok?: boolean; error?: string };
+  if (!compHttp.ok || !compJson.ok) {
+    return {
+      ok: false,
+      error: `files.completeUploadExternal failed: ${compJson.error ?? `HTTP ${compHttp.status}`}`,
+    };
+  }
+
+  return { ok: true, fileIds: uploaded.map((u) => u.id) };
+}
+
+function buildUploadSpecs(
+  report: CouncilReport,
+  pdfPath?: string,
+  chartImagePath?: string,
+): { specs: SlackUploadFileSpec[]; comment: string } {
+  const pick = report.consensus.recommendedPair;
+  const stamp = report.generatedAt.replace(/[:.]/g, "-").slice(0, 16);
+  const safeSym = pick.symbol.replace(/[^A-Za-z0-9_-]/g, "_");
+  const specs: SlackUploadFileSpec[] = [];
+
+  // Upload Hero Chart PNG first (inline preview) + Full 4-Page PDF Dossier right beside it
+  if (chartImagePath && fs.existsSync(chartImagePath)) {
+    specs.push({
+      filePath: chartImagePath,
+      filename: `TapeAndChalk_${safeSym}_${report.interval}_Chart_${stamp}.png`,
+      title: `${pick.symbol} ${pick.direction} Day-Trade Technical Chart (${report.interval.toUpperCase()})`,
+      contentType: "image/png",
+    });
+  }
+  if (pdfPath && fs.existsSync(pdfPath)) {
+    specs.push({
+      filePath: pdfPath,
+      filename: `TapeAndChalk_DayTrade_${safeSym}_${pick.direction}_${stamp}.pdf`,
+      title: `Tape & Chalk Day-Trade Technical Analysis Dossier — ${pick.symbol} ${pick.direction} (${report.consensus.combinedConfidence}%)`,
+      contentType: "application/pdf",
+    });
+  }
+
+  const comment = `📊 *Full Day-Trading Technical Analysis Dossier & Annotated Chart* — *${pick.symbol} ${pick.direction}* (${report.consensus.combinedConfidence}% Combined Confidence · ${report.interval.toUpperCase()} Closed Bars). Open the PDF for candlesticks, EMA 9/21/50 + Session VWAP, RSI/MACD, 24-pair scanner matrix, 3-model debate & execution checklist.`;
+  return { specs, comment };
+}
+
+/**
  * Seam 11: Honest notification dispatcher.
  * - Slack supports 3 transports:
- *   1. `SLACK_WEBHOOK_URL` (Incoming Webhook)
- *   2. `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID` (`chat.postMessage` HTTPS)
- *   3. `SLACK_CLI_APP_ID` + `SLACK_CLI_PROJECT_DIR` + `SLACK_CHANNEL_ID` (authenticated local Slack CLI app)
+ *   1. `SLACK_WEBHOOK_URL` (Incoming Webhook — message only; webhooks cannot upload files)
+ *   2. `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID` (`chat.postMessage` + external PDF/PNG upload)
+ *   3. `SLACK_CLI_APP_ID` + `SLACK_CLI_PROJECT_DIR` + `SLACK_CHANNEL_ID` (authenticated local Slack CLI app + PDF/PNG upload)
  * - Email (optional secondary channel): sends via `RESEND_API_KEY` + explicit `COUNCIL_EMAIL_TO`.
- * Never reports "sent" without verified HTTP 200 / `{ ok: true }` confirmation.
+ * Never reports "sent" or "pdfUploaded" without verified HTTP 200 / `{ ok: true }` confirmation.
  */
 export async function dispatchCouncilNotifications(
   report: CouncilReport,
@@ -184,6 +399,7 @@ export async function dispatchCouncilNotifications(
   const env = options?.env ?? process.env;
   const fetchFn = options?.fetchImpl ?? fetch;
   const slackCliPost = options?.slackCliPostImpl ?? runSlackCliPost;
+  const slackCliUpload = options?.slackCliUploadImpl ?? runSlackCliFileUpload;
   const siteUrl = options?.siteUrl ?? env.NEXT_PUBLIC_SITE_URL ?? getSiteUrl();
   const emailTarget = (options?.emailTarget ?? env.COUNCIL_EMAIL_TO ?? "").trim();
 
@@ -203,6 +419,12 @@ export async function dispatchCouncilNotifications(
 
   if (webhookUrl || (botToken && channelId) || (cliAppId && cliProjectDir && channelId)) {
     const payload = buildSlackPayload(report, siteUrl);
+    const { specs: uploadSpecs, comment: uploadComment } = buildUploadSpecs(
+      report,
+      options?.pdfPath,
+      options?.chartImagePath,
+    );
+
     try {
       if (webhookUrl) {
         const res = await fetchFn(webhookUrl, {
@@ -218,6 +440,8 @@ export async function dispatchCouncilNotifications(
             status: "sent",
             deliveredAt: new Date().toISOString(),
             channel: "incoming-webhook",
+            pdfUploaded: false,
+            pdfPath: options?.pdfPath,
           };
         }
       } else if (botToken && channelId) {
@@ -241,16 +465,49 @@ export async function dispatchCouncilNotifications(
             error: `Slack API error: ${json.error ?? `HTTP ${res.status}`}`,
           };
         } else {
+          let pdfUploaded = false;
+          let pdfFileId: string | undefined;
+          let chartFileId: string | undefined;
+          let uploadErr: string | undefined;
+
+          if (uploadSpecs.length > 0) {
+            const up = await runSlackBotTokenFileUpload({
+              botToken,
+              channelId: json.channel ?? channelId,
+              files: uploadSpecs,
+              initialComment: uploadComment,
+              fetchImpl: fetchFn,
+            });
+            if (up.ok && up.fileIds && up.fileIds.length > 0) {
+              const hasChart = uploadSpecs.some((s) => s.contentType === "image/png");
+              const hasPdf = uploadSpecs.some((s) => s.contentType === "application/pdf");
+              if (hasChart) chartFileId = up.fileIds[0];
+              if (hasPdf) {
+                pdfFileId = hasChart ? up.fileIds[1] : up.fileIds[0];
+                pdfUploaded = Boolean(pdfFileId);
+              }
+            } else {
+              uploadErr = up.error;
+            }
+          }
+
           slack = {
             status: "sent",
             deliveredAt: new Date().toISOString(),
             channel: json.channel ?? channelId,
             messageId: json.ts,
+            pdfUploaded,
+            pdfFileId,
+            pdfPath: options?.pdfPath,
+            chartFileId,
+            chartPath: options?.chartImagePath,
+            ...(uploadErr ? { error: `Message posted, PDF upload warning: ${uploadErr}` } : {}),
           };
         }
       } else if (cliAppId && cliProjectDir && channelId) {
+        const slackBin = resolveSlackCliBin(env);
         const res = await slackCliPost({
-          slackBin: resolveSlackCliBin(env),
+          slackBin,
           projectDir: cliProjectDir,
           appId: cliAppId,
           teamId: cliTeamId,
@@ -265,11 +522,46 @@ export async function dispatchCouncilNotifications(
             error: `Slack CLI chat.postMessage error: ${res.error ?? "unknown"}`,
           };
         } else {
+          let pdfUploaded = false;
+          let pdfFileId: string | undefined;
+          let chartFileId: string | undefined;
+          let uploadErr: string | undefined;
+
+          if (uploadSpecs.length > 0) {
+            const up = await slackCliUpload({
+              slackBin,
+              projectDir: cliProjectDir,
+              appId: cliAppId,
+              teamId: cliTeamId,
+              channelId: res.channel ?? channelId,
+              files: uploadSpecs,
+              initialComment: uploadComment,
+              fetchImpl: fetchFn,
+            });
+            if (up.ok && up.fileIds && up.fileIds.length > 0) {
+              const hasChart = uploadSpecs.some((s) => s.contentType === "image/png");
+              const hasPdf = uploadSpecs.some((s) => s.contentType === "application/pdf");
+              if (hasChart) chartFileId = up.fileIds[0];
+              if (hasPdf) {
+                pdfFileId = hasChart ? up.fileIds[1] : up.fileIds[0];
+                pdfUploaded = Boolean(pdfFileId);
+              }
+            } else {
+              uploadErr = up.error;
+            }
+          }
+
           slack = {
             status: "sent",
             deliveredAt: new Date().toISOString(),
             channel: res.channel ?? channelId,
             messageId: res.ts,
+            pdfUploaded,
+            pdfFileId,
+            pdfPath: options?.pdfPath,
+            chartFileId,
+            chartPath: options?.chartImagePath,
+            ...(uploadErr ? { error: `Message posted, PDF upload warning: ${uploadErr}` } : {}),
           };
         }
       }

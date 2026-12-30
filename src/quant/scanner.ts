@@ -1,5 +1,7 @@
 import { buildBeginnerBrief } from "./beginner";
+import { getDaysPerYear } from "./engine";
 import { formatNum, formatPct, formatPrice } from "./format";
+import { computeIntradaySeries } from "./intraday";
 import type { AnalysisSnapshot, AssetClass, DataMode, Interval, RegimeLabel } from "./types";
 
 export type TradeDirection = "LONG" | "SHORT" | "WAIT";
@@ -21,6 +23,15 @@ export interface PairScanItem {
   rsi14: number | null;
   sma20: number | null;
   sma50: number | null;
+  ema9: number | null;
+  ema21: number | null;
+  vwap: number | null;
+  priceVsVwapPct: number | null;
+  rvol: number | null;
+  atrPct: number | null;
+  intradayExpectedMovePct: number;
+  sessionHigh: number;
+  sessionLow: number;
   macdHistogram: number | null;
   rsqr20: number | null;
   beta20: number | null;
@@ -119,11 +130,21 @@ export function scoreCandidate(snapshot: AnalysisSnapshot): PairScanItem {
   const bollingerPctB = snapshot.indicators.bollinger20.percentB[lastIdx] ?? null;
   const bandwidthPercentile = snapshot.indicators.bollinger20.bandwidthPercentile[lastIdx] ?? null;
 
+  const intraday = computeIntradaySeries(snapshot.bars, snapshot.interval);
+  const ema9 = intraday.ema9[lastIdx] ?? null;
+  const ema21 = intraday.ema21[lastIdx] ?? null;
+  const vwap = intraday.sessionVwap;
+  const priceVsVwapPct = vwap !== null && vwap > 0 ? (lastClose - vwap) / vwap : null;
+  const rvol = intraday.rvol20[lastIdx] ?? null;
+  const atrPct = atr14 !== null && lastClose > 0 ? atr14 / lastClose : null;
+  const daysPerYear = getDaysPerYear(snapshot.instrument.assetClass);
+
   const horizon14 =
     snapshot.volatilityCone.horizons.find((h) => h.days === 14) ??
     snapshot.volatilityCone.horizons[0];
   const expected14dMovePct = horizon14?.straddleExpectedMovePct ?? 0.08;
   const annualizedVol = snapshot.volatilityCone.sigmaAnnual;
+  const intradayExpectedMovePct = Math.sqrt(2 / Math.PI) * annualizedVol * Math.sqrt(1 / daysPerYear);
 
   const rsqrVal = rsqr20 !== null && Number.isFinite(rsqr20) ? clamp(rsqr20, 0, 1) : 0;
   const betaVal = beta20 !== null && Number.isFinite(beta20) ? beta20 : 0;
@@ -209,12 +230,21 @@ export function scoreCandidate(snapshot: AnalysisSnapshot): PairScanItem {
   );
   const grade = gradeFromScore(opportunityScore, bias);
 
-  // Compute ATR-informed invalidation & target references (WAIT uses symmetric range boundaries)
+  // Compute ATR-informed invalidation & target references:
+  // Intraday (`15m`/`1h`) uses same-session day-trading geometry; daily/weekly uses multi-day swing geometry.
+  const isIntraday = snapshot.interval === "15m" || snapshot.interval === "1h";
   const safeAtr =
-    atr14 !== null && Number.isFinite(atr14) && atr14 > 0 ? atr14 : Math.max(lastClose * 0.025, 1e-6);
-  const minStopBuffer = safeAtr * 1.35;
-  const maxStopBuffer = safeAtr * 2.4;
-  const targetStep = Math.max(safeAtr * 2.8, lastClose * Math.min(0.25, Math.max(0.035, expected14dMovePct)));
+    atr14 !== null && Number.isFinite(atr14) && atr14 > 0
+      ? atr14
+      : Math.max(lastClose * (isIntraday ? 0.004 : 0.025), 1e-6);
+  const minStopBuffer = isIntraday ? safeAtr * 1.0 : safeAtr * 1.35;
+  const maxStopBuffer = isIntraday ? safeAtr * 1.85 : safeAtr * 2.4;
+  const targetStep = isIntraday
+    ? Math.min(
+        Math.max(safeAtr * 2.5, lastClose * Math.min(0.045, Math.max(0.006, intradayExpectedMovePct * 0.85))),
+        Math.max(safeAtr * 4.0, lastClose * intradayExpectedMovePct * 1.5),
+      )
+    : Math.max(safeAtr * 2.8, lastClose * Math.min(0.25, Math.max(0.035, expected14dMovePct)));
 
   let invalidationLevel: number;
   let targetReference: number;
@@ -263,6 +293,15 @@ export function scoreCandidate(snapshot: AnalysisSnapshot): PairScanItem {
     rsi14,
     sma20,
     sma50,
+    ema9,
+    ema21,
+    vwap,
+    priceVsVwapPct,
+    rvol,
+    atrPct,
+    intradayExpectedMovePct,
+    sessionHigh: intraday.sessionHigh,
+    sessionLow: intraday.sessionLow,
     macdHistogram: macdHist,
     rsqr20,
     beta20,
@@ -370,10 +409,16 @@ function formatOrdinal(n: number): string {
  * Formats a compact, verified quantitative market dossier for the 3-model Council debate.
  */
 export function formatCouncilMarketDossier(summary: MarketScanSummary): string {
+  const isDayTrade = summary.interval === "15m" || summary.interval === "1h";
   const lines: string[] = [
-    `LIVE QUANTITATIVE MARKET SCAN — ${summary.scannedAt}`,
+    `LIVE QUANTITATIVE ${isDayTrade ? "DAY-TRADING INTRADAY" : "MARKET"} SCAN — ${summary.scannedAt}`,
     `Universe scanned: ${summary.universeCount} pairs on ${summary.interval} closed bars (Live: ${summary.provenance.live}, Cached: ${summary.provenance.cached}, Fixture: ${summary.provenance.fixture})`,
     `Market Breadth: ${summary.breadth.bullish} bullish · ${summary.breadth.bearish} bearish · ${summary.breadth.neutral} neutral/sideways`,
+    ...(isDayTrade
+      ? [
+          `TRADING MANDATE: SAME-DAY / INTRADAY DAY TRADING ONLY (target hold 1-6 hours; realistic intraday TP1/TP2 inside 1-day expected range; strict intraday stop & time-stop).`,
+        ]
+      : []),
     ``,
     `SHORTLISTED TOP CANDIDATES (Crypto + Stocks/ETFs):`,
   ];
@@ -384,9 +429,10 @@ export function formatCouncilMarketDossier(summary: MarketScanSummary): string {
         `- ${item.symbol} (${item.name} · ${item.assetClass.toUpperCase()} · ${item.mode.toUpperCase()})`,
         `  Score: ${item.opportunityScore}/100 (Grade ${item.grade}) | Quant Bias: ${item.bias} | Regime: ${item.regimeLabel}`,
         `  Last Close: $${formatPrice(item.lastClose)} (1-bar ${formatPct(item.oneBarReturn)}, 20-bar ${formatPct(item.roc20)}, 60-bar ${formatPct(item.roc60)})`,
-        `  Moving Avgs & MACD: SMA(20) ${item.sma20 !== null ? `$${formatPrice(item.sma20)}` : "N/A"} | SMA(50) ${item.sma50 !== null ? `$${formatPrice(item.sma50)}` : "N/A"} | MACD Hist ${formatNum(item.macdHistogram, 4)} | ATR(14) ${item.atr14 !== null ? `$${formatPrice(item.atr14)}` : "N/A"}`,
+        `  Intraday Stack: EMA(9) ${item.ema9 !== null ? `$${formatPrice(item.ema9)}` : "N/A"} | EMA(21) ${item.ema21 !== null ? `$${formatPrice(item.ema21)}` : "N/A"} | Session VWAP ${item.vwap !== null ? `$${formatPrice(item.vwap)} (${formatPct(item.priceVsVwapPct)})` : "N/A"} | RVOL(20): ${item.rvol !== null ? `${item.rvol.toFixed(2)}x` : "N/A"}`,
+        `  Moving Avgs & MACD: SMA(20) ${item.sma20 !== null ? `$${formatPrice(item.sma20)}` : "N/A"} | SMA(50) ${item.sma50 !== null ? `$${formatPrice(item.sma50)}` : "N/A"} | MACD Hist ${formatNum(item.macdHistogram, 4)} | ATR(14) ${item.atr14 !== null ? `$${formatPrice(item.atr14)} (${item.atrPct !== null ? `${(item.atrPct * 100).toFixed(2)}%` : "N/A"})` : "N/A"}`,
         `  Trend R²(20): ${formatNum(item.rsqr20, 2)} | Slope β(20): ${formatNum(item.beta20, 4)} | RSI(14): ${formatNum(item.rsi14, 1)} | BB %B: ${formatPct(item.bollingerPctB)} | BB Width Pct: ${item.bandwidthPercentile !== null ? formatOrdinal(item.bandwidthPercentile) : "N/A"}`,
-        `  Vol (annual): ${(item.annualizedVol * 100).toFixed(1)}% | Normal 14d Move: ±${(item.expected14dMovePct * 100).toFixed(1)}% | Sharpe: ${formatNum(item.sharpeRatio, 2)} | MaxDD: ${formatPct(item.maxDrawdown)} | CurrDD: ${formatPct(item.currentDrawdown)} | Bench Beta: ${formatNum(item.betaVsBenchmark, 2)}`,
+        `  Vol & Range: 1-Day Expected Range ±${(item.intradayExpectedMovePct * 100).toFixed(2)}% | Annual Vol ${(item.annualizedVol * 100).toFixed(1)}% | Session H/L $${formatPrice(item.sessionHigh)} / $${formatPrice(item.sessionLow)} | Sharpe ${formatNum(item.sharpeRatio, 2)} | MaxDD ${formatPct(item.maxDrawdown)}`,
         `  Levels: 20-bar Floor $${formatPrice(item.recentFloor)} · Ceiling $${formatPrice(item.recentCeiling)} · Invalidation $${formatPrice(item.invalidationLevel)} · Target Ref $${formatPrice(item.targetReference)} (R:R ~${item.riskRewardRatio.toFixed(2)})`,
         `  Counter-Risk: ${item.keyCounterRisk}`,
       ].join("\n"),
@@ -398,7 +444,7 @@ export function formatCouncilMarketDossier(summary: MarketScanSummary): string {
   for (const item of summary.items) {
     if (shortlistSet.has(item.symbol)) continue;
     lines.push(
-      `  • ${item.symbol} (${item.assetClass}): $${formatPrice(item.lastClose)} | ${item.bias} | Score ${item.opportunityScore} | ${item.regimeLabel} | R²=${formatNum(item.rsqr20, 2)} | RSI=${formatNum(item.rsi14, 1)} | 20b=${formatPct(item.roc20)}`,
+      `  • ${item.symbol} (${item.assetClass}): $${formatPrice(item.lastClose)} | ${item.bias} | Score ${item.opportunityScore} | ${item.regimeLabel} | R²=${formatNum(item.rsqr20, 2)} | RSI=${formatNum(item.rsi14, 1)} | VWAP=${item.priceVsVwapPct !== null ? formatPct(item.priceVsVwapPct) : "N/A"} | 1dRng=±${(item.intradayExpectedMovePct * 100).toFixed(1)}%`,
     );
   }
 

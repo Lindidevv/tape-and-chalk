@@ -296,7 +296,7 @@ export function OperateWorkbench({ initialSnapshot, initialCouncil = null }: Ope
               </select>
 
               <div className="flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-0.5">
-                {(["1h", "1d", "1w"] as Interval[]).map((iv) => (
+                {(["15m", "1h", "1d", "1w"] as Interval[]).map((iv) => (
                   <button
                     key={iv}
                     type="button"

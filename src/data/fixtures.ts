@@ -147,7 +147,9 @@ export function generateDeterministicFixtureBars(
         ? 4 * 3_600_000
         : interval === "1h"
           ? 3_600_000
-          : 86_400_000;
+          : interval === "15m"
+            ? 900_000
+            : 86_400_000;
   const volScale =
     interval === "1w"
       ? Math.sqrt(5)
@@ -155,7 +157,9 @@ export function generateDeterministicFixtureBars(
         ? 1 / Math.sqrt(6)
         : interval === "1h"
           ? 1 / Math.sqrt(24)
-          : 1;
+          : interval === "15m"
+            ? 1 / Math.sqrt(96)
+            : 1;
   const barVol = cfg.vol * volScale;
 
   const rand = seededRng(

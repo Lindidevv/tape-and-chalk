@@ -35,6 +35,7 @@ function toBinanceSymbol(symbol: string): string {
 }
 
 function toBinanceInterval(interval: Interval): string {
+  if (interval === "15m") return "15m";
   if (interval === "1h") return "1h";
   if (interval === "4h") return "4h";
   if (interval === "1w") return "1w";
@@ -112,6 +113,12 @@ export function isYahooBarComplete(params: {
   if (interval === "1w") {
     return barTsMs + 7 * 86_400_000 <= nowMs;
   }
+  if (interval === "15m") {
+    if (regStartMs !== null && regEndMs !== null && barTsMs >= regStartMs - 60_000 && barTsMs < regEndMs) {
+      if (nowMs >= regEndMs) return true;
+    }
+    return barTsMs + 900_000 <= nowMs;
+  }
   if (interval === "1h") {
     // US equities have a 30-minute final hourly bar (15:30-16:00 ET) that closes at regEndMs
     if (regStartMs !== null && regEndMs !== null && barTsMs >= regStartMs - 60_000 && barTsMs < regEndMs) {
@@ -130,10 +137,12 @@ export function isYahooBarComplete(params: {
 
 async function fetchYahooBars(symbol: string, interval: Interval): Promise<RawBar[]> {
   if (interval === "4h") {
-    throw new Error("4h interval is supported for 24/7 crypto pairs; use 1h, 1d, or 1w for equities.");
+    throw new Error("4h interval is supported for 24/7 crypto pairs; use 15m, 1h, 1d, or 1w for equities.");
   }
-  const yInterval = interval === "1w" ? "1wk" : interval === "1h" ? "60m" : "1d";
-  const range = interval === "1w" ? "5y" : interval === "1h" ? "1mo" : "1y";
+  const yInterval =
+    interval === "1w" ? "1wk" : interval === "1h" ? "60m" : interval === "15m" ? "15m" : "1d";
+  const range =
+    interval === "1w" ? "5y" : interval === "1h" ? "1mo" : interval === "15m" ? "5d" : "1y";
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${yInterval}`;
   const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`Yahoo HTTP ${res.status}`);

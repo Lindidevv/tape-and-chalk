@@ -302,4 +302,33 @@ test("Seam 10: synthesizeConsensusTradePlan computes consensus entry overlap, ex
   // Entry midpoint = 697.645, stop = 670.03 (risk 27.615), target mid = 763.715 (reward 66.07) -> R:R = 2.39 : 1
   assert.ok(plan.riskRewardEstimate.startsWith("2.39 : 1"), `unexpected R:R: ${plan.riskRewardEstimate}`);
   assert.ok(plan.positionSizeGuidance.includes("0.50%"), `sizing must reflect agreed 0.50% cap: ${plan.positionSizeGuidance}`);
+  assert.equal(plan.takeProfit1, "$744.64");
+  assert.equal(plan.takeProfit2, "$782.79");
+
+  // SHORT direction must order TP1 as the CLOSER (higher) price and TP2 as the DEEPER (lower) price
+  const shortPlan = synthesizeConsensusTradePlan({
+    votes: [
+      {
+        symbol: "SUI-USD",
+        direction: "SHORT",
+        confidence: 73,
+        entryZone: "$0.5385 - $0.5396",
+        invalidationLevel: "$0.5436 (closed bar)",
+        targetZone: "$0.5270 - $0.5316",
+        technicalAnalysis: "Downtrend",
+        otherAnalysis: "Intraday short",
+        keyObjections: [],
+        proposedModifications: ["Cap risk at 0.50% equity risk."],
+        signedOff: true,
+      },
+    ],
+    direction: "SHORT",
+    fallbackCurrentPrice: 0.5356,
+    fallbackInvalidation: 0.5436,
+    fallbackTarget: 0.527,
+    annualizedVol: 0.8,
+    formatPriceFn: formatPrice,
+  });
+  assert.equal(shortPlan.takeProfit1, "$0.5316", "SHORT TP1 must be the closer higher price");
+  assert.equal(shortPlan.takeProfit2, "$0.5270", "SHORT TP2 must be the deeper lower price");
 });

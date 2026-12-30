@@ -161,7 +161,7 @@ export function TopNav({
               role="group"
               aria-label="Timeframe"
             >
-              {(["1h", "1d", "1w"] as Interval[]).map((iv) => (
+              {(["15m", "1h", "1d", "1w"] as Interval[]).map((iv) => (
                 <button
                   key={iv}
                   type="button"

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  FileText,
   GitMerge,
   Mail,
   MessageSquare,
@@ -377,13 +378,23 @@ export function CouncilDesk({
 
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link
-                      href={`/?symbol=${encodeURIComponent(pick.symbol)}`}
+                      href={`/?symbol=${encodeURIComponent(pick.symbol)}&interval=${encodeURIComponent(report.interval)}`}
                       prefetch={false}
                       className="btn-primary flex-1 justify-center px-3.5 py-2 text-xs"
                     >
                       <span>Inspect {pick.symbol} Chart</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
+
+                    <a
+                      href="/api/council/pdf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-instrument text-xs"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-[var(--positive)]" aria-hidden="true" />
+                      <span>Day-Trade PDF</span>
+                    </a>
 
                     <button
                       type="button"
@@ -701,7 +712,7 @@ export function CouncilDesk({
                 role="group"
                 aria-label="Scanner timeframe"
               >
-                {(["1h", "1d", "1w"] as Interval[]).map((iv) => (
+                {(["15m", "1h", "1d", "1w"] as Interval[]).map((iv) => (
                   <button
                     key={iv}
                     type="button"
