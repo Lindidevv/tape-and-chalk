@@ -160,6 +160,7 @@ export interface DeliveryChannelStatus {
 }
 
 export interface CouncilReport {
+  paperReview?: { blocked: string | null; barTime?: string };
   runId: string;
   generatedAt: string;
   nextScheduledRunAt: string;
@@ -269,7 +270,7 @@ export function parseModelVoteJson(rawOutput: string): ParsedModelVote {
     otherAnalysis: otherAnalysis || "Risk/volatility profile consistent with closed-bar quant dossier.",
     keyObjections: normalizeStringArray(parsed.keyObjections),
     proposedModifications: normalizeStringArray(parsed.proposedModifications),
-    signedOff: Boolean(parsed.signedOff),
+    signedOff: parsed.signedOff === true,
   };
 }
 
@@ -418,7 +419,7 @@ export function evaluateCouncilAgreement(seats: CouncilModelSeat[]): {
 
   const winner = ranked[0]!;
   const allSignedOff = active.every((s) => s.signedOff);
-  const reached = winner.seats.length === active.length && active.length >= 2 && allSignedOff;
+  const reached = winner.seats.length === active.length && active.length === 3 && new Set(active.map(s => s.seatId)).size === 3 && active.every(s => s.status === "participated") && allSignedOff;
   const agreeingSet = new Set(winner.seats);
   const dissentingSeats = active.filter((s) => !agreeingSet.has(s.seatId)).map((s) => s.seatId);
 
@@ -435,7 +436,9 @@ export function evaluateCouncilAgreement(seats: CouncilModelSeat[]): {
  * Extracts numeric dollar values (e.g. "$694.90 - $700.39" -> [694.9, 700.39]) from model level strings.
  */
 export function extractNumericLevels(text: string): number[] {
-  const matches = text.match(/\$?\s*\d{1,3}(?:,\d{3})*(?:\.\d+)?|\$?\s*\d+(?:\.\d+)?/g);
+  // Currency amounts take precedence over timeframes, indicator lengths and R multiples.
+  const amounts = text.match(/\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g);
+  const matches = amounts ?? text.match(/(?<![\w.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\w.%])/g);
   if (!matches) return [];
   return matches
     .map((m) => Number(m.replace(/[$,\s]/g, "")))

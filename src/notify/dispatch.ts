@@ -358,7 +358,7 @@ function buildUploadSpecs(
 ): { specs: SlackUploadFileSpec[]; comment: string } {
   const pick = report.consensus.recommendedPair;
   const stamp = report.generatedAt.replace(/[:.]/g, "-").slice(0, 16);
-  const safeSym = pick.symbol.replace(/[^A-Za-z0-9_-]/g, "_");
+  const safeSym = (report.runId.startsWith("test-") ? "TEST_" : "") + pick.symbol.replace(/[^A-Za-z0-9_-]/g, "_");
   const specs: SlackUploadFileSpec[] = [];
 
   // Upload Hero Chart PNG first (inline preview) + Full 4-Page PDF Dossier right beside it
@@ -379,7 +379,11 @@ function buildUploadSpecs(
     });
   }
 
-  const comment = `📊 *Full Day-Trading Technical Analysis Dossier & Annotated Chart* — *${pick.symbol} ${pick.direction}* (${report.consensus.combinedConfidence}% Combined Confidence · ${report.interval.toUpperCase()} Closed Bars). Open the PDF for candlesticks, EMA 9/21/50 + Session VWAP, RSI/MACD, 24-pair scanner matrix, 3-model debate & execution checklist.`;
+  const comment = `📊 *Full Day-Trading Technical Analysis Dossier & Annotated Chart* — *${pick.symbol} ${pick.direction}* (${report.consensus.combinedConfidence}% Combined Confidence · ${report.interval.toUpperCase()} Closed Bars). Open the PDF for candlesticks, EMA 9/21/50 + Session VWAP, RSI/MACD, pair comparison, decision rationale, risk arithmetic, 3-model debate & execution checklist.`;
+  if (report.runId.startsWith("test-")) {
+    for (const file of specs) file.title = "TEST · Historical replay · " + file.title;
+    return { specs, comment: "*TEST ONLY · Do not trade.* Historical replay. See the attached decision review and simulated outcome." };
+  }
   return { specs, comment };
 }
 

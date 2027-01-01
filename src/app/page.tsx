@@ -1,5 +1,5 @@
 import { OperateWorkbench } from "@/components/OperateWorkbench";
-import { readLatestCouncilReport } from "@/data/council-store";
+import { readDeskReport } from "@/data/council-store";
 import { ILLUSTRATIVE_ALTMAN_SANDBOX } from "@/data/fixtures";
 import { loadMarketBars } from "@/data/providers";
 import { parseInterval } from "@/lib/interval";
@@ -38,7 +38,7 @@ export default async function HomePage({
     warnings: market.warnings,
   });
 
-  const rawCouncil = readLatestCouncilReport();
+  const rawCouncil = readDeskReport();
   const latestCouncil = rawCouncil
     ? {
         ...rawCouncil,

@@ -10,11 +10,13 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "oracle": "python oracle/generate_golden.py",
     "bot": "node --import tsx cli/bot.ts",
+    "track": "node --import tsx cli/update-performance.ts",
     "scan": "node --import tsx cli/council-runner.ts --scan-only",
     "council": "node --import tsx cli/council-runner.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "clsx": "^2.1.1",
     "gsap": "^3.13.0",
     "lenis": "^1.3.1",

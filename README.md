@@ -22,7 +22,7 @@ npm run dev
 
 Open `http://localhost:3038` (or `npm run build && npm run start` for production).
 
-### CLI Bot, Live 24-Pair Scanner & 3-Model AI Council
+### CLI Bot, Four-Pair Scanner & 3-Model AI Council
 
 ```bash
 # Analyze live crypto (Binance) or stocks (Yahoo Finance)
@@ -32,7 +32,7 @@ npm run bot -- NVDA
 # Interactive Socratic coaching loop on the current chart
 npm run bot -- BTC-USD --teach
 
-# Scan all 24 curated crypto, stock & ETF pairs live (1d or 1h closed bars)
+# Scan BTC, ETH, SOL and LINK on closed bars
 npm run scan
 npm run scan -- --interval=1h
 
@@ -46,12 +46,18 @@ npm run bot -- ETH-USD --fixture
 npm run bot -- AAPL --json
 ```
 
-Copy `.env.local.example` to `.env.local` and set `SLACK_WEBHOOK_URL` (or `SLACK_BOT_TOKEN` + `SLACK_CHANNEL_ID`) to auto-post every hourly council agreement directly to your Slack channel, and optionally `RESEND_API_KEY` + `COUNCIL_EMAIL_TO` for email digests.
+For PDF delivery, use the Slack CLI configuration in .env.local.example or a bot token with channel and file permissions. A webhook alone cannot attach the PDF. A new alert requires all three original votes, matching market direction, valid overlapping levels and a fresh live scan. The council sends paper research only.
+
+### Paper performance
+
+The council updates the tracker after each normal run. Run `npm run track` to replay pending alerts independently. On Windows, `cli/install-tracker.ps1` schedules a refresh every 15 minutes while signed in. It never posts to Slack. Keep the local history and ledger private. The tracker reads the local Slack delivery archive and uses a private Vercel Blob store to share results with the dashboard. Configure BLOB_READ_WRITE_TOKEN in production and in the local process or .vercel/.env.performance.local.
+
+Each qualifying alert is an independent simulation on Binance USDT candles starting at the next whole minute after Slack delivery. The entry midpoint expires after 120 minutes. Exit at first target, stop touch (including adverse gaps) or 360 minutes after fill. Deduct 5 bps fees plus 2 bps slippage on each side. Unresolved timing, missing data, cancellations and expired entries stay outside realized statistics. This standardized benchmark does not model discretionary triggers, position sizing or broker fills. Historical replays are separate from the new cohort.
 
 ### Routes
 
 - `/` — **Studio Workbench**: live 24-pair + custom-ticker chart canvas (`1h`, `1d`, `1w`), hourly live auto-refresh, Beginner Guide default + 1-click Quant Details toggle, 4-Step Guided Chart Tour, and latest 3-Model Council consensus strip.
-- `/council` — **AI Council & 24-Pair Scanner**: 3-model consensus verdict, individual + calibrated combined confidence scores, full technical + risk/macro analysis, round-by-round modifications ledger, Slack Block Kit / Markdown copy tools, and hourly-refreshing 24-pair + custom-ticker scanner.
+- `/council` — BTC, ETH, SOL and LINK scanner and paper performance. The research workbench remains separate.
 - `/learn` — **Socratic Studio**: diagnostic placement, 7-subskill mastery map, indicator masking, 10-bar replay curtain, devil's advocate checks, save/resume state.
 - `/research` — **Research Lab**: causal next-open (`close[t] -> open[t+1]`) walk-forward backtester with fee/slippage friction, `product` vs. `sum` curves, Time-Series IC & Spearman Rank IC.
 - `/method` — **Method Fieldbook**: transparent equations, conventions, and documented upstream pitfall audit.

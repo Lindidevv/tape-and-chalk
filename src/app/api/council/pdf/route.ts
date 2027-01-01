@@ -1,3 +1,4 @@
+import { readDeskReport } from "@/data/council-store";
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 const LATEST_PDF_PATH = path.join(process.cwd(), "data", "council", "latest.pdf");
 
 export async function GET() {
-  if (!fs.existsSync(LATEST_PDF_PATH)) {
+  if (!readDeskReport() || !fs.existsSync(LATEST_PDF_PATH)) {
     return NextResponse.json(
       { error: "No council PDF dossier generated yet. Run `npm run council` locally to generate it." },
       { status: 404, headers: { "Cache-Control": "no-store" } },

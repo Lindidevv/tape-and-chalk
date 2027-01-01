@@ -1,5 +1,6 @@
 "use client";
 
+import { Performance } from "./Performance";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -28,7 +29,7 @@ import { useHourlyRefresh } from "@/lib/useHourlyRefresh";
 import type { CouncilReport } from "@/quant/council";
 import { formatNum, formatPct, formatPrice } from "@/quant/format";
 import type { MarketScanSummary, PairScanItem } from "@/quant/scanner";
-import type { AssetClass, Interval } from "@/quant/types";
+import type { Interval } from "@/quant/types";
 
 interface CouncilDeskProps {
   initialScan: MarketScanSummary;
@@ -38,7 +39,6 @@ interface CouncilDeskProps {
   initialEmailText: string | null;
 }
 
-type CategoryFilter = "all" | AssetClass;
 
 function directionTone(dir: "LONG" | "SHORT" | "WAIT") {
   if (dir === "LONG") return { color: "var(--positive)", bg: "var(--positive-soft)" };
@@ -66,10 +66,7 @@ export function CouncilDesk({
   const [slackJson, setSlackJson] = useState<string | null>(initialSlackJson);
   const [emailText, setEmailText] = useState<string | null>(initialEmailText);
   const [interval, setIntervalState] = useState<Interval>(initialScan.interval);
-  const [category, setCategory] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
-  const [customTickerInput, setCustomTickerInput] = useState("");
-  const [extraTickers, setExtraTickers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -77,7 +74,7 @@ export function CouncilDesk({
   const abortRef = useRef<AbortController | null>(null);
 
   const refreshLive = useCallback(
-    async (nextInterval: Interval = interval, nextExtras: string[] = extraTickers) => {
+    async (nextInterval: Interval = interval) => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -88,7 +85,6 @@ export function CouncilDesk({
           interval: nextInterval,
           refresh: "1",
         });
-        if (nextExtras.length > 0) qs.set("extra", nextExtras.join(","));
         const [scanRes, councilRes] = await Promise.all([
           fetch(`/api/scanner?${qs.toString()}`, {
             signal: ctrl.signal,
@@ -122,7 +118,7 @@ export function CouncilDesk({
         if (!ctrl.signal.aborted) setLoading(false);
       }
     },
-    [interval, extraTickers],
+    [interval],
   );
 
   const hourly = useHourlyRefresh(() => refreshLive(interval), true);
@@ -141,7 +137,6 @@ export function CouncilDesk({
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scan.items.filter((item) => {
-      if (category !== "all" && item.assetClass !== category) return false;
       if (!q) return true;
       return (
         item.symbol.toLowerCase().includes(q) ||
@@ -149,17 +144,7 @@ export function CouncilDesk({
         item.regimeLabel.toLowerCase().includes(q)
       );
     });
-  }, [scan.items, category, query]);
-
-  const counts = useMemo(
-    () => ({
-      all: scan.items.length,
-      crypto: scan.items.filter((i) => i.assetClass === "crypto").length,
-      equity: scan.items.filter((i) => i.assetClass === "equity").length,
-      etf: scan.items.filter((i) => i.assetClass === "etf").length,
-    }),
-    [scan.items],
-  );
+  }, [scan.items, query]);
 
   const consensus = report?.consensus ?? null;
   const pick = consensus?.recommendedPair ?? null;
@@ -171,7 +156,7 @@ export function CouncilDesk({
         symbol={pick?.symbol ?? scan.shortlist[0]?.symbol ?? "BTC-USD"}
         interval={interval}
         source={{
-          provider: "Binance Vision + Yahoo Finance",
+          provider: "Binance Vision",
           mode: scan.provenance.live > 0 ? "live" : scan.provenance.cached > 0 ? "cached" : "fixture",
           fetchedAt: scan.scannedAt,
           stale: false,
@@ -192,13 +177,11 @@ export function CouncilDesk({
               <span>3-Model Cross-Family AI Council · Live Hourly Market Desk</span>
             </div>
             <h1 className="mt-3 font-display text-3xl font-semibold tracking-[-0.035em] text-[var(--ink)] sm:text-4xl lg:text-5xl">
-              AI Council Consensus &amp; 24-Pair Live Scanner
+              AI Council Consensus &amp; Four-Pair Live Scanner
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
-              Gemini, Claude Opus 5.6, and GPT-6.3 Astra independently evaluate live closed-bar data across{" "}
-              <strong className="text-[var(--ink)]">{scan.universeCount} crypto, stock &amp; ETF pairs</strong>, debate
-              objections and modifications round-by-round until agreement, and emit calibrated individual + combined
-              confidence scores ready for Slack &amp; email delivery.
+              Paper alerts cover BTC, ETH, SOL and LINK only. Refreshing prices
+              does not rerun the council.
             </p>
           </div>
 
@@ -231,11 +214,12 @@ export function CouncilDesk({
               className="btn-primary px-4 py-2 text-xs disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-              <span>{loading ? "Scanning 24 Pairs…" : "Refresh All 24 Live"}</span>
+              <span>{loading ? "Refreshing prices…" : "Refresh prices"}</span>
             </button>
           </div>
         </section>
 
+        <Performance />
         {errorMsg && (
           <div className="mb-6 rounded-2xl border border-[var(--negative)]/40 bg-[var(--negative-soft)] px-4 py-3 text-sm text-[var(--ink)]">
             {errorMsg}
@@ -255,7 +239,7 @@ export function CouncilDesk({
                     >
                       {pick.direction === "LONG" && <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />}
                       {pick.direction === "SHORT" && <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />}
-                      <span>RECOMMENDED: {pick.direction}</span>
+                      <span>ARCHIVED IDEA: {pick.direction}</span>
                     </span>
                     <span
                       className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--well)] px-3 py-1 font-mono-num text-xs font-medium"
@@ -684,18 +668,16 @@ export function CouncilDesk({
           </section>
         ) : (
           <section className="glass-panel mb-10 p-6 text-sm text-[var(--muted)]">
-            No 3-model council debate report saved yet. Run{" "}
-            <code className="font-mono-num text-[var(--accent)]">npm run council</code> to launch a
-            live Gemini + Claude + Codex debate across all 24 pairs.
+            See Slack for complete alert PDFs. The tracker counts qualifying paper alerts only.
           </section>
         )}
 
-        {/* Section 2: Live 24-Pair Multi-Asset Scanner */}
-        <section aria-label="Live 24-Pair Market Scanner" className="glass-panel p-5 sm:p-6">
+        {/* Section 2: Live Four-Pair Multi-Asset Scanner */}
+        <section aria-label="Live Four-Pair Market Scanner" className="glass-panel p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[var(--ink)]">
-                Live Multi-Asset Scanner ({scan.universeCount} Pairs)
+                Crypto scanner ({scan.universeCount} Pairs)
               </h2>
               <p className="mt-1 text-xs text-[var(--muted)]">
                 Live {scan.provenance.live} · Cached {scan.provenance.cached} · Fixture{" "}
@@ -729,32 +711,6 @@ export function CouncilDesk({
                 ))}
               </div>
 
-              {/* Category Filter */}
-              <div
-                className="flex items-center rounded-full border border-[var(--line)] bg-[var(--well)] p-0.5"
-                role="group"
-                aria-label="Asset class filter"
-              >
-                {(
-                  [
-                    ["all", `All (${counts.all})`],
-                    ["crypto", `Crypto (${counts.crypto})`],
-                    ["equity", `Stocks (${counts.equity})`],
-                    ["etf", `ETFs (${counts.etf})`],
-                  ] as Array<[CategoryFilter, string]>
-                ).map(([cat, label]) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    data-active={category === cat ? "true" : "false"}
-                    className="min-h-[30px] rounded-full px-2.5 text-xs text-[var(--muted)] transition-colors hover:text-[var(--ink)] data-[active=true]:bg-[var(--surface-raised)] data-[active=true]:font-semibold data-[active=true]:text-[var(--ink)]"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
               {/* Search */}
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]" />
@@ -768,38 +724,6 @@ export function CouncilDesk({
                 />
               </div>
 
-              {/* Add Any Custom Ticker to Live Scan */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const cleaned = customTickerInput.trim().toUpperCase();
-                  if (!cleaned || !/^[A-Z0-9.-]{1,16}$/.test(cleaned)) return;
-                  const next = Array.from(new Set([...extraTickers, cleaned])).slice(0, 8);
-                  setExtraTickers(next);
-                  setCustomTickerInput("");
-                  hourly.resetTimer();
-                  void refreshLive(interval, next);
-                }}
-                className="flex items-center"
-              >
-                <label htmlFor="scanner-custom-ticker" className="sr-only">
-                  Add custom ticker to live scan
-                </label>
-                <input
-                  id="scanner-custom-ticker"
-                  type="text"
-                  value={customTickerInput}
-                  onChange={(e) => setCustomTickerInput(e.target.value)}
-                  placeholder="+ Add ticker (ARB-USD)"
-                  className="h-9 w-40 rounded-l-full border border-[var(--line)] bg-[var(--well)] px-3 font-mono-num text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="btn-instrument h-9 rounded-l-none rounded-r-full border-l-0 px-3 text-xs"
-                >
-                  Scan
-                </button>
-              </form>
             </div>
           </div>
 

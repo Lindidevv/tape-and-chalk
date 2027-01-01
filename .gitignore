@@ -6,6 +6,8 @@ node_modules/
 .vercel/
 .env*.local
 data/council/history/
+data/council/latest-*.html
+!data/council/latest-email.html
 data/council/tmp/
 tape-and-chalk-slack-agent/
 coverage/
@@ -13,3 +15,4 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 __pycache__/
+.env*

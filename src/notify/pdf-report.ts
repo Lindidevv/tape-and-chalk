@@ -1,3 +1,4 @@
+import { decisionPage, decisionStyle } from "./decision";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -534,7 +535,7 @@ export function buildScannerComparisonSvg(
   const H = options?.height ?? Math.max(120, 34 + rows.length * rowH + 10);
 
   if (rows.length === 0) {
-    return `<svg viewBox="0 0 ${W} 84" width="100%" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="84" rx="10" fill="#0B1120"/><text x="18" y="46" fill="#94A3B8" font-size="11">Full 24-pair scanner matrix unavailable for this reprocessed snapshot.</text></svg>`;
+    return `<svg viewBox="0 0 ${W} 84" width="100%" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="84" rx="10" fill="#0B1120"/><text x="18" y="46" fill="#94A3B8" font-size="11">Full pair scanner matrix unavailable for this reprocessed snapshot.</text></svg>`;
   }
 
   const parts: string[] = [];
@@ -797,7 +798,7 @@ export function buildHeroChartCardHtml(params: {
 }
 
 /**
- * Seam 12: Builds the complete 4-page print-editorial Day-Trading Technical Analysis PDF HTML
+ * Seam 12: Builds the complete 5-section print-editorial Day-Trading Technical Analysis PDF HTML
  * embedding all 4 inline vector SVG charts, live technical table, 3-model debate breakdown,
  * all council modifications, and a beginner-friendly execution checklist.
  */
@@ -985,7 +986,7 @@ export function buildCouncilPdfHtml(params: {
 
   const beginnerBoxText =
     pick.beginnerTakeaway ||
-    `All ${consensus.agreeingCount} of ${consensus.participatingCount} AI models independently analyzed ${report.universeCount} live markets on closed ${report.interval} candles and selected ${pick.symbol} (${pick.direction}) as today's cleanest intraday risk-reward setup. Enter strictly inside ${pick.entryZone}, protect capital with a hard stop at ${pick.invalidationLevel}, and scale profits into ${pick.targetZone} before the intraday time-stop.`;
+    `The council recorded ${consensus.agreeingCount} of ${consensus.participatingCount} votes for ${pick.symbol} (${pick.direction}) on ${report.interval} bars. This paper scenario depends on the trigger and expiry below. Model confidence is not a measured win rate.`;
 
   const triggerText =
     pick.executionTrigger ||
@@ -1003,6 +1004,8 @@ export function buildCouncilPdfHtml(params: {
 <meta charset="utf-8" />
 <title>Tape &amp; Chalk Day-Trading Council Dossier — ${esc(pick.symbol)} ${esc(pick.direction)}</title>
 <style>
+  ${decisionStyle}
+  ${report.runId.startsWith("test-") ? "body:before{position:fixed;top:0;left:0;width:100%;text-align:center;z-index:9999;background:#7c2d12;color:white;font:bold 12px Arial;padding:5px;content:'TEST ONLY   /   HISTORICAL REPLAY   /   DO NOT TRADE'}" : ""}
   @page { size: letter portrait; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #FFFFFF; color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -1075,6 +1078,7 @@ export function buildCouncilPdfHtml(params: {
 </style>
 </head>
 <body>
+${decisionPage(params.report, params.scanSummary)}
 
 <!-- PAGE 1: EXECUTIVE DAY-TRADE TICKET & HERO CANDLESTICK CHART -->
 <section class="page">
@@ -1150,11 +1154,11 @@ export function buildCouncilPdfHtml(params: {
 
   <div class="footer">
     <span>Tape &amp; Chalk Quantitative Day-Trading Desk · ${esc(siteUrl)}/council</span>
-    <span>Page 1 of 4 · Executive Ticket &amp; Hero Chart</span>
+    <span>Section 2 of 5 · Executive Ticket &amp; Hero Chart</span>
   </div>
 </section>
 
-<!-- PAGE 2: TECHNICAL INDICATORS & 24-PAIR UNIVERSE RANKING -->
+<!-- PAGE 2: TECHNICAL INDICATORS & PAIR RANKING -->
 <section class="page">
   <div class="masthead">
     <div class="brand">TAPE &amp; CHALK · <span>TECHNICAL INDICATOR &amp; SCANNER BREAKDOWN</span></div>
@@ -1201,7 +1205,7 @@ export function buildCouncilPdfHtml(params: {
 
   <div class="footer">
     <span>Data Provenance: ${esc(snapshot?.source.provider ?? report.dataMode.toUpperCase())} · Anti-repaint closed bars only</span>
-    <span>Page 2 of 4 · Technical Breakdown &amp; Market Ranking</span>
+    <span>Section 3 of 5 · Technical Breakdown &amp; Market Ranking</span>
   </div>
 </section>
 
@@ -1232,7 +1236,7 @@ export function buildCouncilPdfHtml(params: {
 
   <div class="footer">
     <span>Calibration Formula: ${esc(trunc(consensus.confidenceBreakdown.formulaExplanation, 92))}</span>
-    <span>Page 3 of 4 · 3-Model AI Council Debate</span>
+    <span>Section 4 of 5 · 3-Model AI Council Debate</span>
   </div>
 </section>
 
@@ -1320,7 +1324,7 @@ export function resolveHeadlessBrowserBin(env: Record<string, string | undefined
   return null;
 }
 
-function runBrowserCommand(browserBin: string, args: string[], timeoutMs = 45_000): Promise<{ ok: boolean; error?: string }> {
+export function runBrowserCommand(browserBin: string, args: string[], timeoutMs = 45_000): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolve) => {
     const child = spawn(browserBin, args, {
       stdio: ["ignore", "pipe", "pipe"],
@@ -1352,7 +1356,7 @@ function runBrowserCommand(browserBin: string, args: string[], timeoutMs = 45_00
 }
 
 /**
- * Renders the 4-page Day-Trading Technical Analysis PDF (`latest.pdf` + `history/<runId>.pdf`)
+ * Renders the 5-section Day-Trading Technical Analysis PDF (`latest.pdf` + `history/<runId>.pdf`)
  * and inline Hero Chart PNG (`latest-chart.png`) via headless Chrome/Edge.
  */
 export async function renderCouncilVisualArtifacts(params: {
@@ -1382,17 +1386,19 @@ export async function renderCouncilVisualArtifacts(params: {
   }
 
   const fileUrl = pathToFileURL(htmlPath).href;
+  const freshPdf = path.resolve(outputDir, "render-" + process.pid + ".pdf");
+  fs.rmSync(freshPdf, { force: true });
   const pdfRes = await runBrowserCommand(browserBin, [
     "--headless=new",
     "--disable-gpu",
     "--disable-extensions",
     "--no-sandbox",
     "--no-pdf-header-footer",
-    `--print-to-pdf=${pdfPath}`,
+    `--print-to-pdf=${freshPdf}`,
     fileUrl,
   ]);
 
-  if (!pdfRes.ok || !fs.existsSync(pdfPath)) {
+  if (!pdfRes.ok || !fs.existsSync(freshPdf) || !fs.statSync(freshPdf).size) {
     return {
       ok: false,
       htmlPath,
@@ -1400,6 +1406,7 @@ export async function renderCouncilVisualArtifacts(params: {
     };
   }
 
+  fs.renameSync(freshPdf, pdfPath);
   const pdfBytes = fs.statSync(pdfPath).size;
   const safeRunId = report.runId.replace(/[^a-zA-Z0-9_-]/g, "_");
   try {

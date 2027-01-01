@@ -1,3 +1,5 @@
+import { track } from "./track";
+import { PAPER_PAIRS, rejection, validVotes } from "../src/quant/paper";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -224,7 +226,7 @@ function buildRound1Prompt(seat: SeatConfig, dossier: string): string {
     `- Ground EVERY price, EMA, VWAP, SMA, RSI, MACD, ATR, and stop strictly in the provided dossier numbers.`,
     ``,
     `ROUND 1 (BLIND INDEPENDENT ANALYSIS):`,
-    `You do NOT see the other two AI models' picks yet. Pick the SINGLE cleanest day-trading setup across crypto, US stocks, and ETFs (LONG, SHORT, or WAIT if no setup meets day-trade R:R discipline).`,
+    `You do NOT see the other two AI models' picks yet. Compare BTC-USD, ETH-USD, SOL-USD and LINK-USD. Explain the evidence for your choice and the strongest reason to skip it. WAIT is preferred over a weak trade (LONG, SHORT, or WAIT if no setup meets day-trade R:R discipline).`,
     ``,
     `=== VERIFIED INTRADAY MARKET DOSSIER ===`,
     dossier,
@@ -286,7 +288,7 @@ function buildDebateRoundPrompt(params: {
   const finalRoundNote =
     params.roundNumber >= params.maxRounds
       ? "This is the FINAL round. If you endorse the converged DAY-TRADE pair, direction, entry zone, tight intraday stop, realistic same-day TP1/TP2, and risk modifications, set `signedOff: true`. If a genuine unresolved disagreement remains, keep `signedOff: false` and state your exact dissent clearly."
-      : "Critically examine the other two models' day-trade picks, objections, and modifications. Enforce strict intraday discipline (targets must fit 1-day range, hold 1-6h, clear limit entry + hard stop + time-stop). Concede if a peer's numbers are stronger, OR defend your pick with exact dossier figures and propose concrete modifications to reach unanimous 3/3 agreement. Set `signedOff: true` ONLY if you endorse the emerging consensus.";
+      : "Critically examine the other two models' day-trade picks, objections, and modifications. Enforce strict intraday discipline (targets must fit 1-day range, hold 1-6h, clear limit entry + hard stop + time-stop). Independently verify the numbers. Agreement earns no credit. Keep dissent or WAIT when evidence is weak. Sign off only on a setup you independently support.";
 
   return [
     `ROUND ${params.roundNumber} OF ${params.maxRounds} — INTRADAY DAY-TRADING CROSS-EXAMINATION & MODIFICATIONS`,
@@ -509,10 +511,10 @@ function buildTechnicalMetrics(item: PairScanItem): TechnicalMetricsSnapshot {
 }
 
 /**
- * Re-synthesizes and re-renders artifacts (including 4-page visual PDF & hero chart PNG)
+ * Re-synthesizes and re-renders artifacts (including 5-section visual PDF & hero chart PNG)
  * from the already-recorded real 3-model debate (`data/council/latest.json`).
  */
-async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
+async function reprocessLatestReport(siteUrl: string) {
   const existing = readLatestCouncilReport();
   if (!existing) {
     throw new Error("No existing data/council/latest.json found to reprocess.");
@@ -633,16 +635,8 @@ async function reprocessLatestReport(siteUrl: string, noNotify: boolean) {
     siteUrl,
   });
 
-  rebuilt.delivery = noNotify
-    ? {
-        slack: { status: "skipped", pdfPath: visual.pdfPath, chartPath: visual.chartPngPath },
-        email: { target: emailTarget ? "configured" : "", status: "skipped" },
-      }
-    : await dispatchCouncilNotifications(rebuilt, {
-        siteUrl,
-        pdfPath: visual.pdfPath,
-        chartImagePath: visual.chartPngPath,
-      });
+  // Reprints are archival only. Never resend historical levels as a fresh alert.
+  rebuilt.delivery = existing.delivery;
 
   const paths = saveCouncilArtifacts(rebuilt, siteUrl);
   console.log(
@@ -667,16 +661,17 @@ async function main() {
   const siteUrl = getSiteUrl();
 
   if (reprocessOnly) {
-    await reprocessLatestReport(siteUrl, noNotify);
+    await reprocessLatestReport(siteUrl);
     return;
   }
 
-  console.log(`[council] Scanning 24 trading pairs on ${interval} closed bars (day-trading mode, fixture=${forceFixture})...`);
+  console.log(`[council] Scanning BTC, ETH, SOL and LINK on ${interval} closed bars (day-trading mode, fixture=${forceFixture})...`);
   const { summary, snapshots } = await scanMarketUniverse({
     interval,
     forceFixture,
     bypassCache: true,
-    shortlistSize: 6,
+    symbols: [...PAPER_PAIRS],
+    shortlistSize: PAPER_PAIRS.length,
   });
 
   const dossier = formatCouncilMarketDossier(summary);
@@ -996,10 +991,15 @@ async function main() {
     emailTarget,
   });
 
-  // Render the 4-Page Visual PDF Dossier + Inline Hero Technical Chart PNG from live bars
+  report.paperReview = {
+    blocked: rejection(report, matchedItem) ?? (validVotes(agreeingVotes) ? null : "Invalid levels or no common entry"),
+    barTime: matchedItem?.asOf,
+  };
+
+  // Render the 5-Section Visual PDF Dossier + Inline Hero Technical Chart PNG from live bars
   const winningSnapshot =
     snapshots.find((s) => s.instrument.symbol === winningItem.symbol) ?? snapshots[0] ?? null;
-  console.log(`[council] Rendering 4-page visual Day-Trading PDF Dossier & annotated chart PNG...`);
+  console.log(`[council] Rendering 5-section visual Day-Trading PDF Dossier & annotated chart PNG...`);
   const visual = await renderCouncilVisualArtifacts({
     report,
     snapshot: winningSnapshot,
@@ -1015,7 +1015,10 @@ async function main() {
     console.warn(`[council] PDF render warning: ${visual.error}`);
   }
 
-  if (!noNotify) {
+  const reason = report.paperReview.blocked ?? rejection(report, matchedItem);
+  report.paperReview.blocked = reason ?? (visual.ok && visual.pdfPath ? null : "PDF generation failed");
+  if (reason) console.warn("[paper] Suppressed alert:", reason);
+  if (!noNotify && !reason && visual.ok && visual.pdfPath) {
     report.delivery = await dispatchCouncilNotifications(report, {
       siteUrl,
       pdfPath: visual.pdfPath,
@@ -1029,6 +1032,16 @@ async function main() {
   }
 
   const paths = saveCouncilArtifacts(report, siteUrl);
+  if (!noNotify && !forceFixture) {
+    await track().catch(() => {
+      console.error("[tracker] Update failed. Run npm run track to retry.");
+      process.exitCode = 1;
+    });
+  }
+  if (report.delivery.slack.status === "sent" && !report.delivery.slack.pdfUploaded) {
+    console.error("[paper] Slack did not confirm the PDF upload. Local archive:", visual.pdfPath);
+    process.exitCode = 1;
+  }
   console.log(`\n=== TAPE & CHALK 3-MODEL DAY-TRADING COUNCIL COMPLETE ===`);
   console.log(
     `Recommended Pair: ${report.consensus.recommendedPair.symbol} (${report.consensus.recommendedPair.name}) — ${report.consensus.recommendedPair.direction}`,

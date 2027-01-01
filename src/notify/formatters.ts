@@ -95,7 +95,7 @@ export function buildSlackPayload(
     : `SPLIT ${consensus.agreeingCount}/${consensus.participatingCount} (No Unanimous Agreement)`;
 
   const dirEmoji = pick.direction === "LONG" ? "🟢" : pick.direction === "SHORT" ? "🔴" : "🟡";
-  const tradeTag = isDayTrade ? "DAY TRADE" : "AI COUNCIL";
+  const tradeTag = report.runId.startsWith("test-") ? "TEST · HISTORICAL REPLAY · DO NOT TRADE" : isDayTrade ? "PAPER DAY TRADE" : "PAPER AI COUNCIL";
   const headerText = truncateInline(
     `${dirEmoji} ${tradeTag} · ${pick.symbol} ${pick.direction} · ${consensus.combinedConfidence}% Confidence`,
     148,
@@ -151,7 +151,7 @@ export function buildSlackPayload(
   ];
 
   // Keep the Slack channel card crisp: show top 8 adopted/compromised modifications in Slack,
-  // while the attached 4-page PDF Dossier contains the complete unmodified audit log!
+  // while the attached 5-section PDF Dossier contains the complete unmodified audit log!
   const MAX_SLACK_MODS = 8;
   const shownMods = consensus.modificationsApplied.slice(0, MAX_SLACK_MODS);
   const hiddenModCount = Math.max(0, consensus.modificationsApplied.length - shownMods.length);

@@ -259,7 +259,7 @@ test("Seam 12: Visual PDF HTML & inline SVG graphs render cleanly with zero NaN/
   );
 
   const html = buildCouncilPdfHtml({ report, snapshot: solSnap, scanSummary });
-  assert.ok(html.includes("Page 1 of 4") && html.includes("Final Section · Execution Playbook"));
+  assert.ok(html.includes("Decision review") && html.includes("Section 2 of 5") && html.includes("Final Section · Execution Playbook"));
   assert.ok(html.includes("gemini-4-neon-xhigh") && html.includes("Intraday VWAP Pullback Continuation"));
 
   const cardHtml = buildHeroChartCardHtml({ report, snapshot: solSnap });

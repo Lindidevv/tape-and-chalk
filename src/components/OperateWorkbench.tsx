@@ -385,7 +385,7 @@ export function OperateWorkbench({ initialSnapshot, initialCouncil = null }: Ope
                   prefetch={false}
                   className="btn-primary px-3.5 py-2 text-xs"
                 >
-                  <span>Full Debate &amp; 24-Pair Scanner</span>
+                  <span>Full Debate &amp; Four-Pair Scanner</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

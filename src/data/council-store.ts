@@ -1,3 +1,4 @@
+import { PAPER_PAIRS } from "../quant/paper";
 import fs from "node:fs";
 import path from "node:path";
 import { getSiteUrl } from "../lib/site-url";
@@ -18,6 +19,13 @@ export function readLatestCouncilReport(): CouncilReport | null {
   } catch {
     return null;
   }
+}
+
+export function readDeskReport() {
+  const report = readLatestCouncilReport();
+  return report && report.paperReview && !report.paperReview.blocked &&
+    report.delivery.slack.status === "sent" && PAPER_PAIRS.includes(report.consensus.recommendedPair.symbol)
+    ? report : null;
 }
 
 export function saveCouncilArtifacts(

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readLatestCouncilReport } from "@/data/council-store";
+import { readDeskReport } from "@/data/council-store";
 import { getSiteUrl } from "@/lib/site-url";
 import { buildEmailDigest, buildSlackMarkdownCopy, buildSlackPayload } from "@/notify/formatters";
 import type { CouncilReport } from "@/quant/council";
@@ -20,7 +20,7 @@ function sanitizeReportForPublic(report: CouncilReport): CouncilReport {
 }
 
 export async function GET() {
-  const rawReport = readLatestCouncilReport();
+  const rawReport = readDeskReport();
   if (!rawReport) {
     return NextResponse.json(
       {

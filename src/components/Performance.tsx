@@ -1,0 +1,71 @@
+"use client";
+import { useEffect, useState } from "react";
+import { PAPER_PAIRS } from "@/quant/paper";
+import { stats, type Result } from "@/quant/performance";
+
+type Row = Pick<Result,"symbol"|"start"|"direction"|"state"|"legacy"|"netR">;
+const formatR = (r?:number) => r===undefined?"—":(r>0?"+":"")+r.toFixed(2)+"R";
+const date = (time:string|number) => new Date(time).toISOString().slice(0,16).replace("T"," ");
+
+export function Performance() {
+  const [data,setData] = useState<{updated:string;rows:Row[]}>();
+  const [error,setError] = useState(false);
+  const [legacy,setLegacy] = useState(false);
+  useEffect(()=>{
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const res=await fetch("/api/performance",{cache:"no-store",signal:controller.signal});
+        if(!res.ok) throw Error();
+        setData(await res.json());
+        setError(false);
+      } catch { if(!controller.signal.aborted) setError(true); }
+    };
+    void load();
+    const timer=setInterval(load,300000);
+    return ()=>{controller.abort();clearInterval(timer);};
+  },[]);
+  const rows=data?.rows.filter(r=>r.legacy===legacy)??[];
+  return <section className="glass-panel mb-6 p-5 sm:p-6" aria-label="Paper performance">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="font-display text-2xl font-semibold tracking-tight">Paper performance</h2>
+        <p className="mt-1 text-xs text-[var(--muted)]">{error?"Update unavailable. ":null}
+          {data?"Updated "+date(data.updated)+" UTC":!error?"Loading results…":null}</p></div>
+      <div className="flex rounded-full border border-[var(--line)] p-1">
+        {[false,true].map(v=><button key={String(v)} type="button" aria-pressed={legacy===v}
+          className={"rounded-full px-3 py-2 text-xs font-semibold "+(legacy===v?"bg-[var(--ink)] text-[var(--ground)]":"")}
+          onClick={()=>setLegacy(v)}>{v?"Historical replay":"New alerts"} · {data?.rows.filter(r=>r.legacy===v).length??"—"}</button>)}
+      </div>
+    </div>
+    {data && <>
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[530px] text-right text-sm tabular-nums">
+        <thead className="text-xs text-[var(--muted)]"><tr>
+          {["Pair","Alerts","Closed","Win rate","Avg. net R","Total net R"].map((h,i)=><th key={h} className={i?"pb-2":"pb-2 text-left"}>{h}</th>)}
+        </tr></thead>
+        <tbody>{PAPER_PAIRS.map(symbol=>{
+          const pair=rows.filter(r=>r.symbol===symbol);
+          const s=stats(pair);
+          return <tr className="border-t border-[var(--line)]" key={symbol}>
+            <th className="py-3 text-left">{symbol}</th><td>{pair.length}</td><td>{s.closed}</td>
+            <td>{s.closed?Math.round(100*s.wins/s.closed)+"%":"—"}</td>
+            <td>{formatR(s.mean??undefined)}</td><td>{formatR(s.closed?s.total:undefined)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    {!rows.length?<p className="py-2 text-sm">Waiting for the first qualifying Slack alert. Tests are excluded.</p>:
+      <details open={legacy} className="mt-2 text-sm"><summary className="cursor-pointer font-semibold">Alert history · UTC</summary>
+      <div className="mt-2 max-h-64 overflow-auto">{rows.map(r=><div key={r.symbol+r.start+r.direction}
+        className="flex flex-wrap justify-between gap-2 border-t border-[var(--line)] py-2 text-xs tabular-nums">
+        <span>{date(r.start)} · {r.symbol} {r.direction}</span><span>{r.state} · {formatR(r.netR)}</span>
+      </div>)}</div></details>}
+    </>}
+    <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
+      {legacy?"Older alerts replayed under the new rules. ":""}Simulated independently on Binance USDT one-minute bars after Slack delivery.
+      Entry at the zone midpoint within 2h. Exit at the first target, stop touch or after 6h.
+      Costs per side assume 0.05% fees and 0.02% slippage. 1R equals the planned entry-to-stop distance.
+      Only resolved fills count. Missing bars and uncertain event order are excluded. Manual triggers and actual fills can differ.
+    </p>
+  </section>;
+}
