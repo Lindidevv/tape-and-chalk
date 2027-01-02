@@ -6,6 +6,7 @@ export const SIDE_COST = 0.0007; // 5 bps fees + 2 bps slippage per side
 export interface Candle { time:number; open:number; high:number; low:number; close:number }
 export type Signal = {
   id:string; symbol:string; direction:"LONG"|"SHORT"; start:number; legacy:boolean; swing?:boolean;
+  review?:"approved"|"veto"|"example"; barClose?:number;
   entry:number; stop:number; target:number;
 };
 export interface Result extends Signal {
@@ -28,6 +29,15 @@ export function replay(s:Signal,bars:Candle[],now:number,funding:{time:number;am
   const dir=s.direction==="LONG"?1:-1;
   const byTime=new Map(bars.map(b=>[b.time,b]));
   const result:Result={...s,state:"pending"};
+  // A level breached while waiting for a verdict makes the setup ineligible.
+  if(s.review && s.barClose!==undefined){
+    for(let t=s.barClose;t<s.start;t+=MINUTE){
+      const b=byTime.get(t);
+      if(!b||!(b.low>0&&b.high>=b.low)) return {...result,state:"missing"};
+      if(b.low<=Math.min(s.stop,s.target)||b.high>=Math.max(s.stop,s.target))
+        return {...result,state:"cancelled",end:t+MINUTE};
+    }
+  }
   for(let t=s.start; t+MINUTE<=now; t+=MINUTE) {
     const b=byTime.get(t);
     if(!b || ![b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0) ||

@@ -1,3 +1,4 @@
+import { decisionSignal } from "../src/quant/council-impact";
 import { swingReplay, klines } from "./futures";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,25 +28,36 @@ export async function track(onlyChanges=false) {
   const predictions=new Map((old.forecasts??[]).map(x=>[x.id,x]));
   const shadows=new Map((old.shadows??[]).map(x=>[x.id,x]));
   const blocks:Record<string,number>={};
-  const rejected:Signal[]=[];
+  const simulations:Signal[]=[];
+  // Explicitly imported examples stay separate from forward decisions and Slack.
+  const examples=path.join(dir,"historical-examples.json");
+  if(fs.existsSync(examples)){
+    for(const s of JSON.parse(fs.readFileSync(examples,"utf8")) as Signal[]){
+      if(!s.id.startsWith("example-") || !s.swing || !Number.isFinite(s.start) ||
+         s.barClose!==s.start-3*MINUTE) throw Error("Invalid historical example");
+      simulations.push({...s,review:"example"});
+    }
+  }
   for (const f of fs.readdirSync(dir).filter(f=>/^council-.*\.json$/.test(f))) {
     const report:CouncilReport=JSON.parse(fs.readFileSync(path.join(dir,f),"utf8"));
     const s=signal(report);
+    const decision=decisionSignal(report);
+    if(decision) simulations.push(decision);
     const reason=report.paperReview?.blocked;
     if(reason && report.dataMode==="live" && !report.runId.startsWith("test-")) {
       blocks[reason]=(blocks[reason]??0)+1;
-      if((report.paperReview?.plan?.version===2 || report.consensus.reached) && report.consensus.recommendedPair.direction!=="WAIT") {
+      if(report.paperReview?.plan?.version!==2 && report.consensus.reached && report.consensus.recommendedPair.direction!=="WAIT") {
         // Counterfactual only. Never place an unsent candidate in the delivered ledger.
         const shadow=signal({...report,paperReview:{...report.paperReview,blocked:null},
           delivery:{...report.delivery,slack:{status:"sent",deliveredAt:report.generatedAt}}});
-        if(shadow) rejected.push(shadow);
+        if(shadow) simulations.push(shadow);
       }
     }
     for(const pick of forecasts(report)) if(!predictions.has(pick.id)) predictions.set(pick.id,pick);
     if(s) signals.set(s.id,s);
   }
-  for(const s of [...signals.values(),...rejected]) {
-    const dest=signals.has(s.id)?rows:shadows;
+  for(const s of [...signals.values(),...simulations]) {
+    const dest=!s.review&&signals.has(s.id)?rows:shadows;
     const prior=dest.get(s.id);
     if(prior?.end!==undefined) continue;
     try { dest.set(s.id,s.swing?await swingReplay(s,now):replay(s,now<s.start+MINUTE?[]:await candles(s),now)); }

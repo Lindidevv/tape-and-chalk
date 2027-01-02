@@ -30,11 +30,11 @@ export async function scan(symbol:string,closeAt:number){
 export async function swingReplay(s:Signal,now:number){
   const bars:Candle[]=[];
   const end=Math.min(s.start+7320*MINUTE,Math.floor(now/MINUTE)*MINUTE);
-  for(let start=s.start;start<end;start+=1000*MINUTE){
+  for(let start=s.barClose??s.start;start<end;start+=1000*MINUTE){
     const page=await klines(s.symbol,"1m",start,Math.min(1000,(end-start)/MINUTE));
     bars.push(...page.map(b=>({...b,time:b.timestamp})));
   }
-  if(end<=s.start) return replay(s,[],now);
+  if(end<=s.start) return replay(s,bars,now);
   const rates=await request(s.symbol,"fundingRate",{startTime:String(s.start),endTime:String(end-1),limit:"500"});
   const funding=rates.map(row=>{
     const time=Math.floor(Number(row.fundingTime)/MINUTE)*MINUTE;
