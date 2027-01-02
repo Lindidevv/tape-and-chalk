@@ -28,6 +28,8 @@ export function decisionPage(report: CouncilReport, scan?: MarketScanSummary | n
   const item = scan?.items.find(x => x.symbol === p.symbol && x.asOf === report.paperReview?.barTime);
   const side = p.direction === "LONG" ? 1 : -1;
   const evidence: string[] = [];
+  const plan = report.paperReview?.plan;
+  if(plan) evidence.push("EMA20 vs EMA50 on completed bars: 1h "+plan.alignment["1h"]+", 4h "+plan.alignment["4h"]+". First target net reward/risk "+plan.net.toFixed(2)+" after 0.07% each side.");
   if (m && p.direction !== "WAIT") {
     if (m.ema9 != null && m.ema21 != null)
       evidence.push(`The fast average (9 bars, ${money(m.ema9)}) was ${m.ema9 > m.ema21 ? "above" : m.ema9 < m.ema21 ? "below" : "equal to"} the slow average (21 bars, ${money(m.ema21)}). This ${side * (m.ema9 - m.ema21) > 0 ? "supported" : "did not support"} the direction.`);
@@ -46,7 +48,7 @@ export function decisionPage(report: CouncilReport, scan?: MarketScanSummary | n
 <p>${safe(evidence.join(" ") || "This report has no saved indicator snapshot. Only the original council commentary is available.")}</p>
 ${item ? `<p>${safe(item.provider)} · Bar ${safe(item.asOf)} · ${safe(scan!.items.map(x=>x.symbol+" "+x.bias+" "+x.opportunityScore+"/100").join("  /  "))}</p>` : ""}
 <h2>02 &nbsp; Why the council considered this setup</h2>
-${!archived && report.paperReview ? `<p><b>${report.paperReview.blocked ? "Withheld · "+safe(report.paperReview.blocked) : "Paper criteria met"}</b> · Three original models must sign off on the scanner direction with overlapping entries. The shared range sets entry. The middle stop and median target bounds set the risk plan.</p>` : ""}
+${!archived && report.paperReview ? `<p><b>${report.paperReview.blocked ? "Withheld · "+safe(report.paperReview.blocked) : "Paper criteria met"}</b> · Three original models must sign off on the scanner direction with overlapping entries. The shared range sets midpoint entry. The median stop and nearest consensus target define a single exit.</p>` : ""}
 <p>${basis ? "<b>"+safe(basis.family)+"</b> · " : ""}${clip(basis?.technicalAnalysis || c.technicalAnalysisSummary || "No explanation saved.",360)}</p>
 <h2>03 &nbsp; What had to happen before entry</h2>
 <p>${clip(p.executionTrigger || "No separate trigger was saved. The entry zone alone cannot establish whether an order filled.",410)}</p>

@@ -696,7 +696,7 @@ export function buildCouncilConfidenceAndPayoffSvg(
       pct: Math.min(100, Math.max(20, (rTp2 / Math.max(rTp2, 3)) * 100)),
     },
     {
-      label: "TP1 Partial",
+      label: "Full target",
       price: `$${formatPrice(tp1Val)}`,
       meta: `${isShort ? "-" : "+"}${((Math.abs(tp1Val - entryMid) / entryMid) * 100).toFixed(2)}% (${rTp1.toFixed(1)}R)`,
       color: "#10B981",
@@ -718,6 +718,7 @@ export function buildCouncilConfidenceAndPayoffSvg(
     },
   ];
 
+  if (report.paperReview?.plan) ladderRows.shift();
   ladderRows.forEach((row, idx) => {
     const ry = 38 + idx * 31;
     const bw = Math.max(8, (row.pct / 100) * (rightW - 140));
@@ -731,7 +732,7 @@ export function buildCouncilConfidenceAndPayoffSvg(
   });
 
   parts.push(
-    `<text x="${rightX + 16}" y="${H - 12}" fill="#94A3B8" font-size="8.2">Blended R:R: <tspan fill="#34D399" font-weight="700">${esc(shortRR(pick.riskRewardEstimate))}</tspan> <tspan fill="#64748B">(from entry midpoint)</tspan></text>`,
+    `<text x="${rightX + 16}" y="${H - 12}" fill="#94A3B8" font-size="8.2">Reward/risk: <tspan fill="#34D399" font-weight="700">${esc(shortRR(pick.riskRewardEstimate))}</tspan> <tspan fill="#64748B">(from entry midpoint)</tspan></text>`,
   );
 
   parts.push(`</svg>`);
@@ -1123,12 +1124,12 @@ ${decisionPage(params.report, params.scanSummary)}
     <div class="ticket-card">
       <div class="t-label">Day-Trade Profit Targets</div>
       <div class="t-val val-green">${esc(pick.targetZone)}</div>
-      <div class="t-sub">TP1 (first): ${esc(displayTp1)} · TP2 (runner): ${esc(displayTp2)}</div>
+      <div class="t-sub">Full exit at ${esc(displayTp1)}</div>
     </div>
     <div class="ticket-card">
       <div class="t-label">Risk : Reward &amp; 1D Range</div>
       <div class="t-val">${esc(shortRR(pick.riskRewardEstimate))}</div>
-      <div class="t-sub">Blended from entry mid · 1D Range ±${((pick.intradayExpectedMovePct ?? pick.expected14dMovePct) * 100).toFixed(2)}%</div>
+      <div class="t-sub">Net to first target · 1D Range ±${((pick.intradayExpectedMovePct ?? pick.expected14dMovePct) * 100).toFixed(2)}%</div>
     </div>
     <div class="ticket-card">
       <div class="t-label">Hold Window &amp; Sizing</div>
@@ -1139,7 +1140,7 @@ ${decisionPage(params.report, params.scanSummary)}
 
   <div class="section-h">
     Annotated Intraday Price Action &amp; Execution Overlay
-    <span>Candlesticks · EMA 9 / EMA 21 / SMA 50 · Session VWAP · Entry / Stop / TP1 / TP2 · Volume</span>
+    <span>Candlesticks · EMA 9 / EMA 21 / SMA 50 · Session VWAP · Entry / Stop / Target · Volume</span>
   </div>
   <div class="chart-frame">${heroChartSvg}</div>
 
@@ -1259,15 +1260,15 @@ ${decisionPage(params.report, params.scanSummary)}
   <div class="playbook-grid">
     <div class="play-card">
       <div class="play-step">1. Pre-Entry Validation Gate</div>
-      <p class="play-text">${esc(triggerText)} Verify live bid-ask spread is tight, no sudden macro shock candle just hit, and price has NOT already breached ${esc(pick.invalidationLevel)}.</p>
+      <p class="play-text">${esc(triggerText)}</p>
     </div>
     <div class="play-card">
       <div class="play-step">2. Position Sizing Formula ($10,000 Example)</div>
       <p class="play-text">At <strong>${(riskPct * 100).toFixed(2)}% max risk</strong> ($${dollarRisk.toFixed(2)} max loss) with $${formatPrice(perUnitRisk)} entry-to-stop distance: <strong>~${cappedUnits >= 10 ? cappedUnits.toFixed(1) : cappedUnits.toFixed(3)} units</strong> (~$${notionalUsed.toFixed(0)} notional, capped ≤25% equity). Always adjust to your own account size.</p>
     </div>
     <div class="play-card">
-      <div class="play-step">3. Profit Taking &amp; Breakeven Lock</div>
-      <p class="play-text">Scale out <strong>40%–50% at TP1 (${esc(displayTp1)})</strong> to bank realized intraday R, then move the hard stop to entry breakeven and trail the remainder toward <strong>TP2 (${esc(displayTp2)})</strong>.</p>
+      <div class="play-step">3. Single exit</div>
+      <p class="play-text">Exit the full paper position at the first target (${esc(displayTp1)}). No trailing stop, partial sale or second target.</p>
     </div>
     <div class="play-card">
       <div class="play-step">4. Hard Invalidation &amp; Intraday Time-Stop</div>

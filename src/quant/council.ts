@@ -160,7 +160,7 @@ export interface DeliveryChannelStatus {
 }
 
 export interface CouncilReport {
-  paperReview?: { blocked: string | null; barTime?: string };
+  paperReview?: { plan?: import("./discipline").Plan; blocked: string | null; barTime?: string };
   runId: string;
   generatedAt: string;
   nextScheduledRunAt: string;

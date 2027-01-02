@@ -14,12 +14,13 @@ export interface Result extends Signal {
 }
 export function signal(r:CouncilReport):Signal|null {
   const p=r.consensus.recommendedPair, d=distances(p);
+  const plan=r.paperReview?.plan;
   const sent=Date.parse(r.delivery.slack.deliveredAt || "");
   if (!d || !Number.isFinite(sent) || r.dataMode!=="live" || !PAPER_PAIRS.includes(p.symbol) ||
       r.delivery.slack.status!=="sent" || r.paperReview?.blocked || r.runId.startsWith("test-") ||
       p.direction==="WAIT") return null;
   return {id:r.runId,symbol:p.symbol,direction:p.direction,start:Math.ceil(sent/MINUTE)*MINUTE,
-    legacy:!r.paperReview,entry:d.mid,stop:d.stop,target:d.first};
+    legacy:!r.paperReview,entry:plan?.entry??d.mid,stop:plan?.stop??d.stop,target:plan?.target??d.first};
 }
 
 // Fixed benchmark. Free-text triggers, scale-outs and manual fills cannot be inferred from bars.
@@ -61,4 +62,9 @@ export function stats(rows:Pick<Result,"netR">[]) {
   return {closed:closed.length, wins:closed.filter(r=>r>0).length, total,
     mean:closed.length?total/closed.length:null};
 }
-export interface Ledger { updated:string; rows:Result[] }
+export interface Ledger {
+  updated:string; rows:Result[];
+  forecasts?:import("./attribution").Forecast[];
+  shadows?:Result[];
+  blocks?:Record<string,number>;
+}

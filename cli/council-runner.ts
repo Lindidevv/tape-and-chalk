@@ -1,3 +1,5 @@
+import { active, applyPlan, planFor, trend, validation, type Alignment } from "../src/quant/discipline";
+import { readPerformance } from "../src/data/performance";
 import { track } from "./track";
 import { PAPER_PAIRS, rejection, validVotes } from "../src/quant/paper";
 import { spawn } from "node:child_process";
@@ -221,7 +223,7 @@ function buildRound1Prompt(seat: SeatConfig, dossier: string): string {
     ``,
     `STRICT DAY-TRADING MANDATE:`,
     `- We are strictly looking for a **SAME-DAY / INTRADAY DAY TRADE** (expected hold window **1–6 hours**, flat before equity close / hard intraday time-stop for crypto — NEVER multi-day swing targets!).`,
-    `- Keep TP1 (~1.5R–2.0R) and TP2 (~2.5R–3.5R) realistically reachable inside the asset's **1-Day Expected Range** and intraday ATR(14).`,
+    `- Use a single TP1 (repeat its price for TP2). Keep the exit realistically reachable inside the asset's **1-Day Expected Range** and intraday ATR(14).`,
     `- Do NOT run web searches and do NOT read other files in the repository; every verified live closed-bar metric is already in the dossier below.`,
     `- Ground EVERY price, EMA, VWAP, SMA, RSI, MACD, ATR, and stop strictly in the provided dossier numbers.`,
     ``,
@@ -240,13 +242,13 @@ function buildRound1Prompt(seat: SeatConfig, dossier: string): string {
         direction: "LONG | SHORT | WAIT",
         confidence: 76,
         setupStyle: "Intraday VWAP Pullback Continuation | Momentum Flag Reclaim | Session Range Breakout | Mean-Reversion Fade | Stand Aside",
-        executionTrigger: "Exact condition to enter (e.g. Limit pullback to EMA9/VWAP zone with closed bar holding above invalidation; cancel if price runs above TP1 first).",
+        executionTrigger: "Midpoint touch only. Cancel if stop or target hits first.",
         entryZone: "$priceA - $priceB",
-        invalidationLevel: "$stopPrice (closed bar)",
+        invalidationLevel: "$stopPrice (touch)",
         targetZone: "$tp1Price - $tp2Price",
         takeProfit1: "$tp1Price",
         takeProfit2: "$tp2Price",
-        timeStopRule: "Hard 4-6h intraday time-stop (or flatten 15 min before 16:00 ET regular close for US equities).",
+        timeStopRule: "120 minute entry window, 360 minute hold limit.",
         beginnerTakeaway: "2-3 plain-English sentences explaining to a beginner WHY this day trade was chosen, what the chart indicators confirm, and what proves the trade wrong.",
         technicalAnalysis:
           "3-4 sentences synthesizing EMA 9/21/SMA 50, Session VWAP distance, 20-bar trend R², Wilder RSI(14), MACD histogram, Bollinger %B, RVOL, and intraday ATR structure.",
@@ -313,7 +315,7 @@ function buildDebateRoundPrompt(params: {
         setupStyle: "Intraday VWAP Pullback Continuation",
         executionTrigger: "Concise agreed limit entry trigger.",
         entryZone: "$priceA - $priceB",
-        invalidationLevel: "$stopPrice (closed bar)",
+        invalidationLevel: "$stopPrice (touch)",
         targetZone: "$tp1Price - $tp2Price",
         takeProfit1: "$tp1Price",
         takeProfit2: "$tp2Price",
@@ -674,7 +676,21 @@ async function main() {
     shortlistSize: PAPER_PAIRS.length,
   });
 
-  const dossier = formatCouncilMarketDossier(summary);
+  const aligned = new Map<string,Alignment>();
+  await Promise.all(summary.items.map(async item => {
+    const read = async (interval:"1h"|"4h") => {
+      try {
+        const market = await loadMarketBars({symbol:item.symbol,interval,forceFixture,bypassCache:true});
+        return market.source.mode==="live" && !market.source.stale ?
+          trend(market.bars,interval==="1h"?1:4,Date.now()) : "WAIT";
+      } catch { return "WAIT" as const; }
+    };
+    const [h,f] = await Promise.all([read("1h"),read("4h")]);
+    aligned.set(item.symbol,{"1h":h,"4h":f});
+  }));
+  const dossier = formatCouncilMarketDossier(summary)+"\nRequired EMA20 vs EMA50 confirmation (1h and 4h closed bars): "+
+    JSON.stringify(Object.fromEntries(aligned))+
+    "\nOnly endorse the fixed simulation: midpoint touch within 120 minutes, exit all on first stop or TP1 touch or after 360 minutes. No partials or discretionary triggers. Require at least 1.8 net reward/risk after 7 basis points per side.";
   const tmpDir = path.join(cwd, "data", "council", "tmp");
   fs.mkdirSync(tmpDir, { recursive: true });
   fs.writeFileSync(path.join(tmpDir, "latest-scan.json"), JSON.stringify(summary, null, 2) + "\n", "utf8");
@@ -991,10 +1007,19 @@ async function main() {
     emailTarget,
   });
 
+  const proposed = report.consensus.recommendedPair;
+  const alignment = aligned.get(proposed.symbol) ?? {"1h":"WAIT","4h":"WAIT"};
+  const plan = planFor(proposed,alignment);
+  // Refresh incomplete positions before publishing. Missing market data stays locked until expiry.
+  const ledger = await readPerformance();
+  const busy = active(ledger?.rows??[],proposed.symbol,Date.now());
   report.paperReview = {
-    blocked: rejection(report, matchedItem) ?? (validVotes(agreeingVotes) ? null : "Invalid levels or no common entry"),
+    plan,
+    blocked: rejection(report, matchedItem) ?? (validVotes(agreeingVotes) ? validation(plan,proposed.direction,busy) : "Invalid levels or no common entry"),
     barTime: matchedItem?.asOf,
   };
+
+  if (plan) applyPlan(proposed,plan);
 
   // Render the 5-Section Visual PDF Dossier + Inline Hero Technical Chart PNG from live bars
   const winningSnapshot =
@@ -1015,7 +1040,8 @@ async function main() {
     console.warn(`[council] PDF render warning: ${visual.error}`);
   }
 
-  const reason = report.paperReview.blocked ?? rejection(report, matchedItem);
+  const reason = report.paperReview.blocked ?? rejection(report, matchedItem) ??
+    (active((await readPerformance())?.rows??[],proposed.symbol,Date.now()) ? "Another alert is pending or open for this pair" : null);
   report.paperReview.blocked = reason ?? (visual.ok && visual.pdfPath ? null : "PDF generation failed");
   if (reason) console.warn("[paper] Suppressed alert:", reason);
   if (!noNotify && !reason && visual.ok && visual.pdfPath) {

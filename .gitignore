@@ -1,4 +1,7 @@
 node_modules/
+research/cache/
+research/results/trades.csv
+research/results/*.zip
 .next/
 .shots/
 .shots-v2/

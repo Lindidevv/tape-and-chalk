@@ -1,18 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
+import { forecasts, scoreForecast, type Forecast } from "../src/quant/attribution";
+import type { CouncilReport } from "../src/quant/council";
 import { put } from "@vercel/blob";
 import { ledgerFile, ledgerKey } from "../src/data/performance";
 import { MINUTE, replay, signal, type Ledger, type Result, type Signal } from "../src/quant/performance";
 
-async function update(s:Signal,now:number):Promise<Result> {
-  if(now<s.start+MINUTE) return {...s,state:"pending"};
+async function candles(s:{symbol:string;start:number},limit=480) {
   const symbol=s.symbol.replace("-USD","USDT");
   const url=new URL("https://data-api.binance.vision/api/v3/klines");
-  url.search=new URLSearchParams({symbol,interval:"1m",startTime:String(s.start),limit:"480"}).toString();
+  url.search=new URLSearchParams({symbol,interval:"1m",startTime:String(s.start),limit:String(limit)}).toString();
   const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
   if(!response.ok) throw new Error("Binance "+response.status);
   const data=await response.json() as number[][];
-  return replay(s,data.map(([t,o,h,l,c])=>({time:Number(t),open:Number(o),high:Number(h),low:Number(l),close:Number(c)})),now);
+  return data.map(([t,o,h,l,c])=>({time:Number(t),open:Number(o),high:Number(h),low:Number(l),close:Number(c)}));
 }
 
 export async function track(onlyChanges=false) {
@@ -22,24 +23,55 @@ export async function track(onlyChanges=false) {
   const rows=new Map(old.rows.map(r=>[r.id,r]));
   const now=Date.now();
   const signals=new Map<string,Signal>();
+  const predictions=new Map((old.forecasts??[]).map(x=>[x.id,x]));
+  const shadows=new Map((old.shadows??[]).map(x=>[x.id,x]));
+  const blocks:Record<string,number>={};
+  const rejected:Signal[]=[];
   for (const f of fs.readdirSync(dir).filter(f=>/^council-.*\.json$/.test(f))) {
-    const s=signal(JSON.parse(fs.readFileSync(path.join(dir,f),"utf8")));
+    const report:CouncilReport=JSON.parse(fs.readFileSync(path.join(dir,f),"utf8"));
+    const s=signal(report);
+    const reason=report.paperReview?.blocked;
+    if(reason && report.dataMode==="live" && !report.runId.startsWith("test-")) {
+      blocks[reason]=(blocks[reason]??0)+1;
+      if(report.consensus.reached && report.consensus.recommendedPair.direction!=="WAIT") {
+        // Counterfactual only. Never place an unsent candidate in the delivered ledger.
+        const shadow=signal({...report,paperReview:{...report.paperReview,blocked:null},
+          delivery:{...report.delivery,slack:{status:"sent",deliveredAt:report.generatedAt}}});
+        if(shadow) rejected.push(shadow);
+      }
+    }
+    for(const pick of forecasts(report)) if(!predictions.has(pick.id)) predictions.set(pick.id,pick);
     if(s) signals.set(s.id,s);
   }
-  for (const s of signals.values()) {
-    const prior=rows.get(s.id);
+  for(const s of [...signals.values(),...rejected]) {
+    const dest=signals.has(s.id)?rows:shadows;
+    const prior=dest.get(s.id);
     if(prior?.end!==undefined) continue;
-    try { rows.set(s.id,await update(s,now)); }
+    try { dest.set(s.id,replay(s,now<s.start+MINUTE?[]:await candles(s),now)); }
     catch(e) {
       console.warn("[tracker]",s.id,e instanceof Error?e.message:"market data unavailable");
-      rows.set(s.id,{...s,state:"missing"});
+      dest.set(s.id,{...s,state:"missing"});
     }
   }
+  const groups=new Map<string,Forecast[]>();
+  for(const p of predictions.values()) {
+    if(p.net!==undefined || p.start+60*MINUTE>now) continue;
+    const key=p.symbol+p.start;
+    groups.set(key,[...(groups.get(key)??[]),p]);
+  }
+  for(const group of groups.values()) {
+    const first=group[0]!;
+    try {
+      const bars=await candles({symbol:first.symbol,start:first.start-100*MINUTE},160);
+      for(const p of group) predictions.set(p.id,scoreForecast(p,bars,now));
+    } catch { console.warn("[tracker] Forecast pending",first.symbol); }
+  }
+  const extra={forecasts:[...predictions.values()],shadows:[...shadows.values()],blocks};
   // Skip writes between alerts once all simulations have resolved.
-  if(onlyChanges && ![...rows.values()].some(r=>r.end===undefined) &&
+  if(onlyChanges && JSON.stringify(extra)===JSON.stringify({forecasts:old.forecasts,shadows:old.shadows,blocks:old.blocks}) && ![...rows.values()].some(r=>r.end===undefined) &&
       JSON.stringify([...rows.values()])===JSON.stringify(old.rows) && fs.existsSync(ledgerFile+".synced") &&
       fs.readFileSync(ledgerFile+".synced","utf8")===old.updated) return;
-  const ledger:Ledger={updated:new Date(now).toISOString(),rows:[...rows.values()].sort((a,b)=>b.start-a.start)};
+  const ledger:Ledger={...extra,updated:new Date(now).toISOString(),rows:[...rows.values()].sort((a,b)=>b.start-a.start)};
   const json=JSON.stringify(ledger);
   fs.writeFileSync(ledgerFile+".new",json);
   fs.renameSync(ledgerFile+".new",ledgerFile);
