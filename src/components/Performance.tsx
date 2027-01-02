@@ -73,10 +73,12 @@ export function Performance() {
       </div>)}</div></details>}
     </>}
     <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
-      {legacy?"Older alerts replayed under the new rules. ":""}Simulated independently on Binance USDT one-minute bars after Slack delivery.
-      Entry at the zone midpoint within 2h. Exit at the first target, stop touch or after 6h.
+      {legacy?"Older alerts replayed under the new rules. ":""}New 4h alerts use Binance USDT perpetuals. BTC and LINK trade seven-day momentum, SOL trades 20-bar breakouts and ETH is watch only.
+      Checks run every four hours after the UTC close. Gemini, Claude and Codex must all approve.
+      Simulation starts after Slack delivery on one-minute bars.
+      Entry on a touch within 2h. Exit at target, stop or five days after entry, including funding. Earlier spot alerts use a 6h limit.
       Costs per side assume 0.05% fees and 0.02% slippage. 1R equals the planned entry-to-stop distance.
-      Only resolved fills count. Missing bars and uncertain event order are excluded. Manual triggers and actual fills can differ.
+      Only resolved fills count. Missing bars and ambiguous entries are excluded. Swing exits favor the stop in a tie. Manual triggers and actual fills can differ.
     </p>
     {data?.comparisons && <details className="mt-5 border-t border-[var(--line)] pt-4 text-sm">
       <summary className="cursor-pointer font-semibold">Model accuracy and rejected setups · 1h</summary>

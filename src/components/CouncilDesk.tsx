@@ -174,13 +174,13 @@ export function CouncilDesk({
           <div className="max-w-[70ch]">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--well)] px-3 py-1 font-mono-num text-[11px] uppercase tracking-[0.08em] text-[var(--accent-cyan)]">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>3-Model Cross-Family AI Council · Live Hourly Market Desk</span>
+              <span>Gemini · Claude · Codex · 4H swing desk</span>
             </div>
             <h1 className="mt-3 font-display text-3xl font-semibold tracking-[-0.035em] text-[var(--ink)] sm:text-4xl lg:text-5xl">
               AI Council Consensus &amp; Four-Pair Live Scanner
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
-              Paper alerts cover BTC, ETH, SOL and LINK only. Refreshing prices
+              Paper alerts cover BTC, SOL and LINK. ETH is watch only. Refreshing prices
               does not rerun the council.
             </p>
           </div>
@@ -204,7 +204,7 @@ export function CouncilDesk({
               data-active={hourly.autoRefresh ? "true" : "false"}
               className="btn-instrument text-xs"
             >
-              <span>1h Auto: {hourly.autoRefresh ? "ON" : "OFF"}</span>
+              <span>Price refresh · 1h: {hourly.autoRefresh ? "ON" : "OFF"}</span>
             </button>
 
             <button
@@ -694,7 +694,7 @@ export function CouncilDesk({
                 role="group"
                 aria-label="Scanner timeframe"
               >
-                {(["15m", "1h", "1d", "1w"] as Interval[]).map((iv) => (
+                {(["15m", "1h", "4h", "1d", "1w"] as Interval[]).map((iv) => (
                   <button
                     key={iv}
                     type="button"

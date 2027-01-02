@@ -1,3 +1,4 @@
+import { swingReplay, klines } from "./futures";
 import fs from "node:fs";
 import path from "node:path";
 import { forecasts, scoreForecast, type Forecast } from "../src/quant/attribution";
@@ -33,7 +34,7 @@ export async function track(onlyChanges=false) {
     const reason=report.paperReview?.blocked;
     if(reason && report.dataMode==="live" && !report.runId.startsWith("test-")) {
       blocks[reason]=(blocks[reason]??0)+1;
-      if(report.consensus.reached && report.consensus.recommendedPair.direction!=="WAIT") {
+      if((report.paperReview?.plan?.version===2 || report.consensus.reached) && report.consensus.recommendedPair.direction!=="WAIT") {
         // Counterfactual only. Never place an unsent candidate in the delivered ledger.
         const shadow=signal({...report,paperReview:{...report.paperReview,blocked:null},
           delivery:{...report.delivery,slack:{status:"sent",deliveredAt:report.generatedAt}}});
@@ -47,7 +48,7 @@ export async function track(onlyChanges=false) {
     const dest=signals.has(s.id)?rows:shadows;
     const prior=dest.get(s.id);
     if(prior?.end!==undefined) continue;
-    try { dest.set(s.id,replay(s,now<s.start+MINUTE?[]:await candles(s),now)); }
+    try { dest.set(s.id,s.swing?await swingReplay(s,now):replay(s,now<s.start+MINUTE?[]:await candles(s),now)); }
     catch(e) {
       console.warn("[tracker]",s.id,e instanceof Error?e.message:"market data unavailable");
       dest.set(s.id,{...s,state:"missing"});
@@ -56,13 +57,14 @@ export async function track(onlyChanges=false) {
   const groups=new Map<string,Forecast[]>();
   for(const p of predictions.values()) {
     if(p.net!==undefined || p.start+60*MINUTE>now) continue;
-    const key=p.symbol+p.start;
+    const key=p.symbol+p.start+String(p.swing);
     groups.set(key,[...(groups.get(key)??[]),p]);
   }
   for(const group of groups.values()) {
     const first=group[0]!;
     try {
-      const bars=await candles({symbol:first.symbol,start:first.start-100*MINUTE},160);
+      const bars=first.swing?(await klines(first.symbol,"1m",first.start-100*MINUTE,160)).map(b=>({...b,time:b.timestamp})):
+        await candles({symbol:first.symbol,start:first.start-100*MINUTE},160);
       for(const p of group) predictions.set(p.id,scoreForecast(p,bars,now));
     } catch { console.warn("[tracker] Forecast pending",first.symbol); }
   }

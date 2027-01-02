@@ -351,6 +351,17 @@ async function runSlackBotTokenFileUpload(params: {
   return { ok: true, fileIds: uploaded.map((u) => u.id) };
 }
 
+// One Slack file share carries both the ticket and its PDF. Never send a text-only swing.
+export async function shareSwing(pdf:string, initialComment:string, env:Record<string,string|undefined>=process.env, upload:SlackCliUploadFn=runSlackCliFileUpload):Promise<DeliveryChannelStatus>{
+  const {SLACK_CLI_PROJECT_DIR:projectDir,SLACK_CLI_APP_ID:appId,SLACK_CHANNEL_ID:channelId}=env;
+  if(!channelId || !fs.existsSync(pdf) || fs.statSync(pdf).size===0) return {status:"failed",error:"Missing PDF or channel"};
+  const args={channelId,initialComment,files:[{filePath:pdf,filename:"TapeAndChalk_4H_"+path.basename(pdf),title:"4H swing analysis",contentType:"application/pdf"}],fetchImpl:fetch};
+  const result=projectDir&&appId?await upload({...args,slackBin:resolveSlackCliBin(env),projectDir,appId,teamId:env.SLACK_CLI_TEAM_ID}):
+    env.SLACK_BOT_TOKEN?await runSlackBotTokenFileUpload({...args,botToken:env.SLACK_BOT_TOKEN}):undefined;
+  if(!result?.ok||!result.fileIds?.[0]) return {status:"failed",error:"Slack PDF upload incomplete"};
+  return {status:"sent",deliveredAt:new Date().toISOString(),pdfUploaded:true,pdfFileId:result.fileIds[0],pdfPath:pdf};
+}
+
 function buildUploadSpecs(
   report: CouncilReport,
   pdfPath?: string,

@@ -3,7 +3,7 @@ import { MINUTE, SIDE_COST, type Candle } from "./performance";
 import { PAPER_PAIRS } from "./paper";
 import { ema } from "./gs-indicators";
 
-export type Forecast={id:string; source:string; symbol:string; start:number; sign:number; reason?:string;
+export type Forecast={id:string; source:string; swing?:boolean; symbol:string; start:number; sign:number; reason?:string;
   net?:number; benchmark?:number; correct?:boolean; market?:number};
 export function forecasts(report:CouncilReport):Forecast[] {
   if(report.dataMode!=="live" || !report.paperReview || report.runId.startsWith("test-")) return [];
@@ -13,12 +13,12 @@ export function forecasts(report:CouncilReport):Forecast[] {
   const rows:Forecast[]=[];
   function add(source:string,pick:{symbol:string;direction:string},reason?:string) {
     if(!PAPER_PAIRS.includes(pick.symbol)||!["LONG","SHORT"].includes(pick.direction)) return;
-    rows.push({id:report.runId+"/"+source,source,start,symbol:pick.symbol,sign:pick.direction==="LONG"?1:-1,reason});
+    rows.push({id:report.runId+"/"+source,source,start,swing:report.paperReview?.plan?.version===2,symbol:pick.symbol,sign:pick.direction==="LONG"?1:-1,reason});
   }
   for(const seat of report.seats)
     if(seat.status==="participated" && seat.initialPick) add(seat.seatId,seat.initialPick);
   if(sent) add("council",report.consensus.recommendedPair);
-  else if(report.consensus.reached && report.paperReview.blocked) add("rejected",report.consensus.recommendedPair,report.paperReview.blocked);
+  else if((report.paperReview.plan?.version===2 || report.consensus.reached) && report.paperReview.blocked) add("rejected",report.consensus.recommendedPair,report.paperReview.blocked);
   return rows;
 }
 

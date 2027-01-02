@@ -7,7 +7,7 @@ import type { Bar } from "./types";
 
 export const MIN_NET = 1.8;
 export type Alignment = { "1h": TradeDirection; "4h": TradeDirection };
-export type Plan = { entry:number; stop:number; target:number; net:number; alignment:Alignment; version:1 };
+export type Plan = { entry:number; stop:number; target:number; net:number; alignment:Alignment; version:1|2 };
 
 export function trend(bars:Bar[], hours:number, now:number):TradeDirection {
   const step=hours*60*MINUTE;
@@ -21,7 +21,7 @@ export function trend(bars:Bar[], hours:number, now:number):TradeDirection {
 }
 
 export function active(rows:Result[],symbol:string,now:number) {
-  return rows.some(r=>r.symbol===symbol && r.end===undefined && now<r.start+480*MINUTE);
+  return rows.some(r=>r.symbol===symbol && r.end===undefined && now<r.start+(r.swing?7320:480)*MINUTE);
 }
 
 export function planFor(p:CouncilReport["consensus"]["recommendedPair"],alignment:Alignment):Plan|undefined {

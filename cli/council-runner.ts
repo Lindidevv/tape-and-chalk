@@ -652,13 +652,18 @@ async function main() {
   loadLocalEnvFiles(cwd);
 
   const args = process.argv.slice(2);
+  if (!args.includes("--reprocess") && !args.includes("--fixture")) {
+    const { runSwing } = await import("./swing");
+    await runSwing(args,runAskPy);
+    return;
+  }
   const interval: Interval = parseInterval(parseArg(args, "--interval"), "15m");
   const maxRounds = Math.max(1, Math.min(4, Number(parseArg(args, "--max-rounds") ?? 3) || 3));
   const timeoutSec = Math.max(60, Math.min(600, Number(parseArg(args, "--timeout") ?? 420) || 420));
   const forceFixture = args.includes("--fixture");
   const scanOnly = args.includes("--scan-only");
   const reprocessOnly = args.includes("--reprocess");
-  const noNotify = args.includes("--no-notify");
+  const noNotify = true;
   const allowFallback = !args.includes("--strict-3-family");
   const siteUrl = getSiteUrl();
 

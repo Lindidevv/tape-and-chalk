@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "AI Council & Four-Pair Scanner",
   description:
-    "BTC, ETH, SOL and LINK paper scanner paired with the 3-model Gemini, Claude Opus 5.6, and GPT-6.3 Astra trading council debate.",
+    "Four-hour BTC, SOL and LINK paper setups reviewed by Gemini, Claude and Codex. ETH is watch only.",
 };
 
 export default async function CouncilPage({
@@ -21,7 +21,7 @@ export default async function CouncilPage({
   searchParams: Promise<{ interval?: string; fixture?: string }>;
 }) {
   const params = await searchParams;
-  const interval = parseInterval(params.interval, "15m");
+  const interval = parseInterval(params.interval, "4h");
   const forceFixture = params.fixture === "1";
 
   const [{ summary }, rawReport] = await Promise.all([

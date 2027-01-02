@@ -5,7 +5,7 @@ export const MINUTE = 60000;
 export const SIDE_COST = 0.0007; // 5 bps fees + 2 bps slippage per side
 export interface Candle { time:number; open:number; high:number; low:number; close:number }
 export type Signal = {
-  id:string; symbol:string; direction:"LONG"|"SHORT"; start:number; legacy:boolean;
+  id:string; symbol:string; direction:"LONG"|"SHORT"; start:number; legacy:boolean; swing?:boolean;
   entry:number; stop:number; target:number;
 };
 export interface Result extends Signal {
@@ -20,11 +20,11 @@ export function signal(r:CouncilReport):Signal|null {
       r.delivery.slack.status!=="sent" || r.paperReview?.blocked || r.runId.startsWith("test-") ||
       p.direction==="WAIT") return null;
   return {id:r.runId,symbol:p.symbol,direction:p.direction,start:Math.ceil(sent/MINUTE)*MINUTE,
-    legacy:!r.paperReview,entry:plan?.entry??d.mid,stop:plan?.stop??d.stop,target:plan?.target??d.first};
+    legacy:!r.paperReview,...(plan?.version===2?{swing:true}:{}),entry:plan?.entry??d.mid,stop:plan?.stop??d.stop,target:plan?.target??d.first};
 }
 
 // Fixed benchmark. Free-text triggers, scale-outs and manual fills cannot be inferred from bars.
-export function replay(s:Signal,bars:Candle[],now:number):Result {
+export function replay(s:Signal,bars:Candle[],now:number,funding:{time:number;amount:number}[]=[]):Result {
   const dir=s.direction==="LONG"?1:-1;
   const byTime=new Map(bars.map(b=>[b.time,b]));
   const result:Result={...s,state:"pending"};
@@ -47,10 +47,11 @@ export function replay(s:Signal,bars:Candle[],now:number):Result {
       result.state="open";
       result.filled=t;
     }
-    if(stop&&target) return {...result,state:"ambiguous",end};
-    if(!stop&&!target&&end<result.filled+360*MINUTE) continue;
+    if(stop&&target&&!s.swing) return {...result,state:"ambiguous",end};
+    if(!stop&&!target&&end<result.filled+(s.swing?7200:360)*MINUTE) continue;
     const exit=stop?(dir*(b.open-s.stop)<0?b.open:s.stop):target?s.target:b.close;
-    const netR=(dir*(exit-s.entry)-SIDE_COST*(s.entry+exit))/Math.abs(s.entry-s.stop);
+    const carry=funding.filter(f=>f.time>result.filled! && f.time<=t).reduce((v,f)=>v+f.amount,0);
+    const netR=(dir*(exit-s.entry-carry)-SIDE_COST*(s.entry+exit))/Math.abs(s.entry-s.stop);
     return {...result,state:stop?"stop":target?"target":"timeout",end,exit,netR};
   }
   return result;

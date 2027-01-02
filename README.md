@@ -32,14 +32,12 @@ npm run bot -- NVDA
 # Interactive Socratic coaching loop on the current chart
 npm run bot -- BTC-USD --teach
 
-# Scan BTC, ETH, SOL and LINK on closed bars
+# Four-hour Binance USD-M scan. ETH is observation only.
 npm run scan
-npm run scan -- --interval=1h
-
-# Run a live multi-round 3-Model AI Council debate (Gemini + Claude Opus 5.6 + GPT-6.3 Astra)
-# Produces data/council/latest.json, Slack Block Kit JSON, Markdown & optional email digest
+# Independent Gemini, Claude and Codex checks with a synthetic setup, no delivery
+npm run council -- --review-test
+# Run on the designated worker only, two minutes after a UTC 4h close
 npm run council
-npm run council -- --interval=1h --max-rounds=3
 
 # Deterministic offline mode or machine-readable JSON
 npm run bot -- ETH-USD --fixture

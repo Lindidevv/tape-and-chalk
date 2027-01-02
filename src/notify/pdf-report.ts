@@ -1361,6 +1361,7 @@ export function runBrowserCommand(browserBin: string, args: string[], timeoutMs 
  * and inline Hero Chart PNG (`latest-chart.png`) via headless Chrome/Edge.
  */
 export async function renderCouncilVisualArtifacts(params: {
+  swingHtml?:string;
   report: CouncilReport;
   snapshot: AnalysisSnapshot | null;
   scanSummary?: MarketScanSummary | null;
@@ -1372,7 +1373,7 @@ export async function renderCouncilVisualArtifacts(params: {
   const historyDir = path.join(outputDir, "history");
   fs.mkdirSync(historyDir, { recursive: true });
 
-  const html = buildCouncilPdfHtml({ report, snapshot, scanSummary, siteUrl });
+  const html = params.swingHtml ?? buildCouncilPdfHtml({ report, snapshot, scanSummary, siteUrl });
   const htmlPath = path.join(outputDir, "latest-dossier.html");
   const pdfPath = path.join(outputDir, "latest.pdf");
   fs.writeFileSync(htmlPath, html, "utf8");
